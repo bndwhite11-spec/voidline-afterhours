@@ -22165,7 +22165,7 @@
       "type": "gift",
       "series": "Frogboard",
       "material": "Worn ABS and soft rubber",
-      "alt": "Pepe leans over a beige six-key keyboard with a red heart key.",
+      "alt": "Pepe in a blue sweater leans over a beige keyboard with a red heart key.",
       "artVersion": 4,
       "restingState": "Complete static layered illustration",
       "animationStates": [
@@ -22181,10 +22181,61 @@
         "duration": 2800,
         "layers": [
           {
+            "name": "far-gaze",
+            "origin": [
+              118,
+              43
+            ],
+            "frames": [
+              {
+                "at": 0
+              },
+              {
+                "at": 0.09
+              },
+              {
+                "at": 0.17,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.26,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.31,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.4,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.49,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.68,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.765
+              },
+              {
+                "at": 1
+              }
+            ]
+          },
+          {
             "name": "far-lid",
             "origin": [
-              133,
-              69
+              118,
+              43
             ],
             "frames": [
               {
@@ -22195,33 +22246,88 @@
               },
               {
                 "at": 0.19,
-                "y": -4
-              },
-              {
-                "at": 0.43,
                 "y": -2
               },
               {
-                "at": 0.54,
-                "y": -6
-              },
-              {
-                "at": 0.71
-              },
-              {
-                "at": 0.746,
-                "y": 14
-              },
-              {
-                "at": 0.77,
-                "y": 14
-              },
-              {
-                "at": 0.8,
+                "at": 0.36,
                 "y": -1
               },
               {
-                "at": 0.84
+                "at": 0.49,
+                "y": -4
+              },
+              {
+                "at": 0.67,
+                "y": -3
+              },
+              {
+                "at": 0.716
+              },
+              {
+                "at": 0.748,
+                "y": 17
+              },
+              {
+                "at": 0.768,
+                "y": 17
+              },
+              {
+                "at": 0.81,
+                "y": -1
+              },
+              {
+                "at": 0.87
+              },
+              {
+                "at": 1
+              }
+            ]
+          },
+          {
+            "name": "near-gaze",
+            "origin": [
+              81,
+              48
+            ],
+            "frames": [
+              {
+                "at": 0
+              },
+              {
+                "at": 0.09
+              },
+              {
+                "at": 0.17,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.26,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.31,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.4,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.49,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.68,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.765
               },
               {
                 "at": 1
@@ -22231,8 +22337,8 @@
           {
             "name": "near-lid",
             "origin": [
-              91,
-              76
+              81,
+              48
             ],
             "frames": [
               {
@@ -22243,33 +22349,37 @@
               },
               {
                 "at": 0.19,
-                "y": -4
-              },
-              {
-                "at": 0.43,
                 "y": -2
               },
               {
-                "at": 0.54,
-                "y": -6
-              },
-              {
-                "at": 0.71
-              },
-              {
-                "at": 0.746,
-                "y": 16
-              },
-              {
-                "at": 0.77,
-                "y": 16
-              },
-              {
-                "at": 0.8,
+                "at": 0.36,
                 "y": -1
               },
               {
-                "at": 0.84
+                "at": 0.49,
+                "y": -4
+              },
+              {
+                "at": 0.67,
+                "y": -3
+              },
+              {
+                "at": 0.716
+              },
+              {
+                "at": 0.748,
+                "y": 19
+              },
+              {
+                "at": 0.768,
+                "y": 19
+              },
+              {
+                "at": 0.81,
+                "y": -1
+              },
+              {
+                "at": 0.87
               },
               {
                 "at": 1
@@ -22277,10 +22387,43 @@
             ]
           },
           {
+            "name": "closed-eyes",
+            "origin": [
+              98,
+              49
+            ],
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0
+              },
+              {
+                "at": 0.733,
+                "opacity": 0
+              },
+              {
+                "at": 0.746,
+                "opacity": 1
+              },
+              {
+                "at": 0.77,
+                "opacity": 1
+              },
+              {
+                "at": 0.79,
+                "opacity": 0
+              },
+              {
+                "at": 1,
+                "opacity": 0
+              }
+            ]
+          },
+          {
             "name": "frog-body",
             "origin": [
               90,
-              117
+              111
             ],
             "frames": [
               {
@@ -22288,15 +22431,15 @@
               },
               {
                 "at": 0.25,
-                "scaleY": 1.12
+                "scaleY": 1.02
               },
               {
                 "at": 0.43,
-                "scaleY": 0.92
+                "scaleY": 0.96
               },
               {
                 "at": 0.71,
-                "scaleY": 1.1
+                "scaleY": 1.07
               },
               {
                 "at": 1
@@ -22306,8 +22449,8 @@
           {
             "name": "frog-head",
             "origin": [
-              92,
-              94
+              91,
+              91
             ],
             "frames": [
               {
@@ -22315,30 +22458,44 @@
               },
               {
                 "at": 0.08,
-                "y": 3
+                "y": 2
               },
               {
-                "at": 0.19,
-                "y": -10,
-                "rotate": 6
+                "at": 0.2,
+                "x": -2,
+                "y": -3,
+                "rotate": -3
               },
               {
-                "at": 0.37,
-                "y": -5,
-                "rotate": -6
+                "at": 0.25,
+                "x": -2,
+                "y": 2,
+                "rotate": -3
+              },
+              {
+                "at": 0.35,
+                "x": 2,
+                "y": 2,
+                "rotate": 3
               },
               {
                 "at": 0.5,
-                "y": -13,
-                "rotate": -9
+                "x": 3,
+                "y": -7,
+                "rotate": 4
               },
               {
-                "at": 0.81,
-                "y": -5
+                "at": 0.69,
+                "y": -4,
+                "rotate": 2
               },
               {
-                "at": 0.93,
+                "at": 0.79,
                 "y": 2
+              },
+              {
+                "at": 0.91,
+                "y": -0.7
               },
               {
                 "at": 1
@@ -22374,29 +22531,36 @@
           {
             "name": "left-paw",
             "origin": [
-              72,
-              97
+              48,
+              84
             ],
             "frames": [
               {
                 "at": 0
               },
               {
-                "at": 0.16999999999999998,
-                "y": -6,
-                "rotate": 7
+                "at": 0.13999999999999999
+              },
+              {
+                "at": 0.183,
+                "y": -3,
+                "rotate": -9
               },
               {
                 "at": 0.24,
-                "y": 13,
-                "rotate": 12
+                "y": 4.95,
+                "rotate": 9
               },
               {
-                "at": 0.32999999999999996,
-                "y": -3
+                "at": 0.29,
+                "y": -1.5
               },
               {
-                "at": 0.65
+                "at": 0.33999999999999997
+              },
+              {
+                "at": 0.56,
+                "y": -1
               },
               {
                 "at": 0.78,
@@ -22410,29 +22574,36 @@
           {
             "name": "right-paw",
             "origin": [
-              110,
-              97
+              119,
+              81
             ],
             "frames": [
               {
                 "at": 0
               },
               {
-                "at": 0.27999999999999997,
-                "y": -6,
-                "rotate": 7
+                "at": 0.24999999999999997
+              },
+              {
+                "at": 0.293,
+                "y": -3,
+                "rotate": 9
               },
               {
                 "at": 0.35,
-                "y": 13,
-                "rotate": 12
+                "y": 4.95,
+                "rotate": -9
               },
               {
-                "at": 0.43999999999999995,
-                "y": -3
+                "at": 0.39999999999999997,
+                "y": -1.5
               },
               {
-                "at": 0.65
+                "at": 0.44999999999999996
+              },
+              {
+                "at": 0.56,
+                "y": -1
               },
               {
                 "at": 0.78,
@@ -22605,32 +22776,32 @@
       },
       "variants": {
         "mini": {
-          "url": "/art/v4/gift-frogboard-office-beige-mini.d79aa18082b3.svg",
+          "url": "/art/v4/gift-frogboard-office-beige-mini.74167f9bc38e.svg",
           "width": 24,
           "height": 24,
-          "bytes": 1879,
-          "sha256": "d79aa18082b3697a95648606e41918e1d05a5d5c2b77f6cbf5c90c9d22652d90"
+          "bytes": 1953,
+          "sha256": "74167f9bc38eaad95b71fc58a7733f86196b5ba01a2d1640328f3cb06e96e127"
         },
         "card": {
-          "url": "/art/v4/gift-frogboard-office-beige-card.214123bb36f4.svg",
+          "url": "/art/v4/gift-frogboard-office-beige-card.41a91abe35f1.svg",
           "width": 256,
           "height": 256,
-          "bytes": 15274,
-          "sha256": "214123bb36f44154fbb84eed89430296cd1e98d4a83c0d804cbebe37c2df0a7b"
+          "bytes": 17744,
+          "sha256": "41a91abe35f1189402803cd01d6515e6d35518c825fa0c496dea4670527cfccd"
         },
         "detail": {
-          "url": "/art/v4/gift-frogboard-office-beige-detail.0c51f377de80.svg",
+          "url": "/art/v4/gift-frogboard-office-beige-detail.709e1271c51e.svg",
           "width": 256,
           "height": 256,
-          "bytes": 19459,
-          "sha256": "0c51f377de801463239a1d581862da577579bbf6f834803cd4414157a6e1831b"
+          "bytes": 23727,
+          "sha256": "709e1271c51e11fbd67bcb1ff46b5e647bff3dee6bcf6354205877857b0269e8"
         },
         "silhouette": {
-          "url": "/art/v4/gift-frogboard-office-beige-silhouette.4dba2939bb7a.svg",
+          "url": "/art/v4/gift-frogboard-office-beige-silhouette.f7591deb271c.svg",
           "width": 256,
           "height": 256,
-          "bytes": 620,
-          "sha256": "4dba2939bb7acfa3c75143788dcf5fb0f22a34a54c2ab45140548f8afa7c8f4c"
+          "bytes": 615,
+          "sha256": "f7591deb271cf29ae93e8c470f686ad70a35799656857639e8cedaf4f2aea261"
         }
       },
       "sources": [],
@@ -22639,8 +22810,11 @@
       "newlyDrawn": [
         "optical miniature",
         "object geometry",
+        "far-gaze",
         "far-lid",
+        "near-gaze",
         "near-lid",
+        "closed-eyes",
         "frog-body",
         "frog-head",
         "greeting",
@@ -22664,10 +22838,10 @@
       "motif": "Key legends",
       "description": "Two tall keys spring back as Pepe types hi.",
       "acquisitionPolicy": "capsule-only",
-      "artRevision": "atelier-03",
-      "edition": "atelier-03",
+      "artRevision": "atelier-04",
+      "edition": "atelier-04",
       "presentation": "Original layered artwork with named mechanical or textile parts",
-      "storyboard": "Pepe leans over two keys and blinks. A tiny hello lights up as the heart cap jumps and seats again.",
+      "storyboard": "Pepe watches his fingers type, looks toward the display and blinks. A tiny hello lights up as the heart cap jumps and seats again.",
       "theme": "Afterhours Desk",
       "occasion": "Hello",
       "acquisition": "Open an eligible Choice Capsule, choose with family stamps or receive an owned copy.",
@@ -22684,7 +22858,7 @@
       "type": "gift",
       "series": "Frogboard",
       "material": "Smoked acrylic and copper",
-      "alt": "Pepe taps the low keys of a smoked acrylic keyboard.",
+      "alt": "Pepe in a blue sweater taps the low keys of a smoked acrylic keyboard.",
       "artVersion": 4,
       "restingState": "Complete static layered illustration",
       "animationStates": [
@@ -22700,10 +22874,61 @@
         "duration": 2800,
         "layers": [
           {
+            "name": "far-gaze",
+            "origin": [
+              118,
+              43
+            ],
+            "frames": [
+              {
+                "at": 0
+              },
+              {
+                "at": 0.09
+              },
+              {
+                "at": 0.17,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.26,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.31,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.4,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.49,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.68,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.765
+              },
+              {
+                "at": 1
+              }
+            ]
+          },
+          {
             "name": "far-lid",
             "origin": [
-              133,
-              69
+              118,
+              43
             ],
             "frames": [
               {
@@ -22714,33 +22939,88 @@
               },
               {
                 "at": 0.19,
-                "y": -4
-              },
-              {
-                "at": 0.43,
                 "y": -2
               },
               {
-                "at": 0.54,
-                "y": -6
-              },
-              {
-                "at": 0.71
-              },
-              {
-                "at": 0.746,
-                "y": 14
-              },
-              {
-                "at": 0.77,
-                "y": 14
-              },
-              {
-                "at": 0.8,
+                "at": 0.36,
                 "y": -1
               },
               {
-                "at": 0.84
+                "at": 0.49,
+                "y": -4
+              },
+              {
+                "at": 0.67,
+                "y": -3
+              },
+              {
+                "at": 0.716
+              },
+              {
+                "at": 0.748,
+                "y": 17
+              },
+              {
+                "at": 0.768,
+                "y": 17
+              },
+              {
+                "at": 0.81,
+                "y": -1
+              },
+              {
+                "at": 0.87
+              },
+              {
+                "at": 1
+              }
+            ]
+          },
+          {
+            "name": "near-gaze",
+            "origin": [
+              81,
+              48
+            ],
+            "frames": [
+              {
+                "at": 0
+              },
+              {
+                "at": 0.09
+              },
+              {
+                "at": 0.17,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.26,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.31,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.4,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.49,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.68,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.765
               },
               {
                 "at": 1
@@ -22750,8 +23030,8 @@
           {
             "name": "near-lid",
             "origin": [
-              91,
-              76
+              81,
+              48
             ],
             "frames": [
               {
@@ -22762,33 +23042,37 @@
               },
               {
                 "at": 0.19,
-                "y": -4
-              },
-              {
-                "at": 0.43,
                 "y": -2
               },
               {
-                "at": 0.54,
-                "y": -6
-              },
-              {
-                "at": 0.71
-              },
-              {
-                "at": 0.746,
-                "y": 16
-              },
-              {
-                "at": 0.77,
-                "y": 16
-              },
-              {
-                "at": 0.8,
+                "at": 0.36,
                 "y": -1
               },
               {
-                "at": 0.84
+                "at": 0.49,
+                "y": -4
+              },
+              {
+                "at": 0.67,
+                "y": -3
+              },
+              {
+                "at": 0.716
+              },
+              {
+                "at": 0.748,
+                "y": 19
+              },
+              {
+                "at": 0.768,
+                "y": 19
+              },
+              {
+                "at": 0.81,
+                "y": -1
+              },
+              {
+                "at": 0.87
               },
               {
                 "at": 1
@@ -22796,10 +23080,43 @@
             ]
           },
           {
+            "name": "closed-eyes",
+            "origin": [
+              98,
+              49
+            ],
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0
+              },
+              {
+                "at": 0.733,
+                "opacity": 0
+              },
+              {
+                "at": 0.746,
+                "opacity": 1
+              },
+              {
+                "at": 0.77,
+                "opacity": 1
+              },
+              {
+                "at": 0.79,
+                "opacity": 0
+              },
+              {
+                "at": 1,
+                "opacity": 0
+              }
+            ]
+          },
+          {
             "name": "frog-body",
             "origin": [
               90,
-              117
+              111
             ],
             "frames": [
               {
@@ -22807,15 +23124,15 @@
               },
               {
                 "at": 0.25,
-                "scaleY": 1.12
+                "scaleY": 1.02
               },
               {
                 "at": 0.43,
-                "scaleY": 0.92
+                "scaleY": 0.96
               },
               {
                 "at": 0.71,
-                "scaleY": 1.1
+                "scaleY": 1.07
               },
               {
                 "at": 1
@@ -22825,8 +23142,8 @@
           {
             "name": "frog-head",
             "origin": [
-              92,
-              94
+              91,
+              91
             ],
             "frames": [
               {
@@ -22834,30 +23151,44 @@
               },
               {
                 "at": 0.08,
-                "y": 3
+                "y": 2
               },
               {
-                "at": 0.19,
-                "y": -10,
-                "rotate": 6
+                "at": 0.2,
+                "x": -2,
+                "y": -3,
+                "rotate": -3
               },
               {
-                "at": 0.37,
-                "y": -5,
-                "rotate": -6
+                "at": 0.25,
+                "x": -2,
+                "y": 2,
+                "rotate": -3
+              },
+              {
+                "at": 0.35,
+                "x": 2,
+                "y": 2,
+                "rotate": 3
               },
               {
                 "at": 0.5,
-                "y": -13,
-                "rotate": -9
+                "x": 3,
+                "y": -7,
+                "rotate": 4
               },
               {
-                "at": 0.81,
-                "y": -5
+                "at": 0.69,
+                "y": -4,
+                "rotate": 2
               },
               {
-                "at": 0.93,
+                "at": 0.79,
                 "y": 2
+              },
+              {
+                "at": 0.91,
+                "y": -0.7
               },
               {
                 "at": 1
@@ -22920,29 +23251,36 @@
           {
             "name": "left-paw",
             "origin": [
-              72,
-              97
+              48,
+              84
             ],
             "frames": [
               {
                 "at": 0
               },
               {
-                "at": 0.16999999999999998,
-                "y": -6,
-                "rotate": 7
+                "at": 0.13999999999999999
+              },
+              {
+                "at": 0.183,
+                "y": -3,
+                "rotate": -9
               },
               {
                 "at": 0.24,
-                "y": 6,
-                "rotate": 12
+                "y": 1.1,
+                "rotate": 2
               },
               {
-                "at": 0.32999999999999996,
-                "y": -3
+                "at": 0.29,
+                "y": -1.5
               },
               {
-                "at": 0.65
+                "at": 0.33999999999999997
+              },
+              {
+                "at": 0.56,
+                "y": -1
               },
               {
                 "at": 0.78,
@@ -22956,29 +23294,36 @@
           {
             "name": "right-paw",
             "origin": [
-              110,
-              97
+              119,
+              81
             ],
             "frames": [
               {
                 "at": 0
               },
               {
-                "at": 0.27999999999999997,
-                "y": -6,
-                "rotate": 7
+                "at": 0.24999999999999997
+              },
+              {
+                "at": 0.293,
+                "y": -3,
+                "rotate": 9
               },
               {
                 "at": 0.35,
-                "y": 6,
-                "rotate": 12
+                "y": 1.1,
+                "rotate": -2
               },
               {
-                "at": 0.43999999999999995,
-                "y": -3
+                "at": 0.39999999999999997,
+                "y": -1.5
               },
               {
-                "at": 0.65
+                "at": 0.44999999999999996
+              },
+              {
+                "at": 0.56,
+                "y": -1
               },
               {
                 "at": 0.78,
@@ -23151,32 +23496,32 @@
       },
       "variants": {
         "mini": {
-          "url": "/art/v4/gift-frogboard-smoke-circuit-mini.e0f084ca6f1b.svg",
+          "url": "/art/v4/gift-frogboard-smoke-circuit-mini.7331221fca4e.svg",
           "width": 24,
           "height": 24,
-          "bytes": 1872,
-          "sha256": "e0f084ca6f1b14ce69be2adce282c16d159a2b8037195d77458c99ab9129a534"
+          "bytes": 1954,
+          "sha256": "7331221fca4e0ff71f2229130e781a3e0fb860589b41d6d3cd42cac673091d50"
         },
         "card": {
-          "url": "/art/v4/gift-frogboard-smoke-circuit-card.32bc845be1f3.svg",
+          "url": "/art/v4/gift-frogboard-smoke-circuit-card.5cda65a46056.svg",
           "width": 256,
           "height": 256,
-          "bytes": 16007,
-          "sha256": "32bc845be1f3445cf157730d1faa60b9df904db2fca9b88605392f163a7e2c88"
+          "bytes": 18490,
+          "sha256": "5cda65a46056a1c9e21d0bf9814d5e09949b41ac70fb49ffb5997be1850d5ad1"
         },
         "detail": {
-          "url": "/art/v4/gift-frogboard-smoke-circuit-detail.99676621a57e.svg",
+          "url": "/art/v4/gift-frogboard-smoke-circuit-detail.d05efd006009.svg",
           "width": 256,
           "height": 256,
-          "bytes": 20453,
-          "sha256": "99676621a57e146873673b0e422e388e4709bdefbfc0d4421cd46d171a16280c"
+          "bytes": 24734,
+          "sha256": "d05efd006009692a3dd5e1ceee0beec36dad7adee0c3dc367ee2d3aac0d4df53"
         },
         "silhouette": {
-          "url": "/art/v4/gift-frogboard-smoke-circuit-silhouette.ac033d4a78c1.svg",
+          "url": "/art/v4/gift-frogboard-smoke-circuit-silhouette.21fbff0090c9.svg",
           "width": 256,
           "height": 256,
-          "bytes": 613,
-          "sha256": "ac033d4a78c1f66353ac7191d897cfcb3bff75b1cab6c826d68f03258951fd76"
+          "bytes": 616,
+          "sha256": "21fbff0090c980907ad0545604275233cb0e50f69db8052759750b5e2831c639"
         }
       },
       "sources": [],
@@ -23185,8 +23530,11 @@
       "newlyDrawn": [
         "optical miniature",
         "object geometry",
+        "far-gaze",
         "far-lid",
+        "near-gaze",
         "near-lid",
+        "closed-eyes",
         "frog-body",
         "frog-head",
         "circuit",
@@ -23211,10 +23559,10 @@
       "motif": "Circuit traces",
       "description": "Light follows the traces beneath the low switches.",
       "acquisitionPolicy": "capsule-only",
-      "artRevision": "atelier-03",
-      "edition": "atelier-03",
+      "artRevision": "atelier-04",
+      "edition": "atelier-04",
       "presentation": "Original layered artwork with named mechanical or textile parts",
-      "storyboard": "Pepe leans over two keys and blinks. A tiny hello lights up as the heart cap jumps and seats again.",
+      "storyboard": "Pepe watches his fingers type, looks toward the display and blinks. A tiny hello lights up as the heart cap jumps and seats again.",
       "theme": "Afterhours Desk",
       "occasion": "Hello",
       "acquisition": "Open an eligible Choice Capsule, choose with family stamps or receive an owned copy.",
@@ -23231,7 +23579,7 @@
       "type": "gift",
       "series": "Frogboard",
       "material": "Glazed ceramic and rubber",
-      "alt": "Pepe rests his hands on the green glazed keys of a ceramic keyboard.",
+      "alt": "Pepe rests his blue sleeves and green hands on a glazed ceramic keyboard.",
       "artVersion": 4,
       "restingState": "Complete static layered illustration",
       "animationStates": [
@@ -23247,10 +23595,61 @@
         "duration": 2800,
         "layers": [
           {
+            "name": "far-gaze",
+            "origin": [
+              118,
+              43
+            ],
+            "frames": [
+              {
+                "at": 0
+              },
+              {
+                "at": 0.09
+              },
+              {
+                "at": 0.17,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.26,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.31,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.4,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.49,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.68,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.765
+              },
+              {
+                "at": 1
+              }
+            ]
+          },
+          {
             "name": "far-lid",
             "origin": [
-              133,
-              69
+              118,
+              43
             ],
             "frames": [
               {
@@ -23261,33 +23660,88 @@
               },
               {
                 "at": 0.19,
-                "y": -4
-              },
-              {
-                "at": 0.43,
                 "y": -2
               },
               {
-                "at": 0.54,
-                "y": -6
-              },
-              {
-                "at": 0.71
-              },
-              {
-                "at": 0.746,
-                "y": 14
-              },
-              {
-                "at": 0.77,
-                "y": 14
-              },
-              {
-                "at": 0.8,
+                "at": 0.36,
                 "y": -1
               },
               {
-                "at": 0.84
+                "at": 0.49,
+                "y": -4
+              },
+              {
+                "at": 0.67,
+                "y": -3
+              },
+              {
+                "at": 0.716
+              },
+              {
+                "at": 0.748,
+                "y": 17
+              },
+              {
+                "at": 0.768,
+                "y": 17
+              },
+              {
+                "at": 0.81,
+                "y": -1
+              },
+              {
+                "at": 0.87
+              },
+              {
+                "at": 1
+              }
+            ]
+          },
+          {
+            "name": "near-gaze",
+            "origin": [
+              81,
+              48
+            ],
+            "frames": [
+              {
+                "at": 0
+              },
+              {
+                "at": 0.09
+              },
+              {
+                "at": 0.17,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.26,
+                "x": -3.5,
+                "y": 1
+              },
+              {
+                "at": 0.31,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.4,
+                "x": 1,
+                "y": 1
+              },
+              {
+                "at": 0.49,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.68,
+                "x": 4.4,
+                "y": -1.2
+              },
+              {
+                "at": 0.765
               },
               {
                 "at": 1
@@ -23297,8 +23751,8 @@
           {
             "name": "near-lid",
             "origin": [
-              91,
-              76
+              81,
+              48
             ],
             "frames": [
               {
@@ -23309,33 +23763,37 @@
               },
               {
                 "at": 0.19,
-                "y": -4
-              },
-              {
-                "at": 0.43,
                 "y": -2
               },
               {
-                "at": 0.54,
-                "y": -6
-              },
-              {
-                "at": 0.71
-              },
-              {
-                "at": 0.746,
-                "y": 16
-              },
-              {
-                "at": 0.77,
-                "y": 16
-              },
-              {
-                "at": 0.8,
+                "at": 0.36,
                 "y": -1
               },
               {
-                "at": 0.84
+                "at": 0.49,
+                "y": -4
+              },
+              {
+                "at": 0.67,
+                "y": -3
+              },
+              {
+                "at": 0.716
+              },
+              {
+                "at": 0.748,
+                "y": 19
+              },
+              {
+                "at": 0.768,
+                "y": 19
+              },
+              {
+                "at": 0.81,
+                "y": -1
+              },
+              {
+                "at": 0.87
               },
               {
                 "at": 1
@@ -23343,10 +23801,43 @@
             ]
           },
           {
+            "name": "closed-eyes",
+            "origin": [
+              98,
+              49
+            ],
+            "frames": [
+              {
+                "at": 0,
+                "opacity": 0
+              },
+              {
+                "at": 0.733,
+                "opacity": 0
+              },
+              {
+                "at": 0.746,
+                "opacity": 1
+              },
+              {
+                "at": 0.77,
+                "opacity": 1
+              },
+              {
+                "at": 0.79,
+                "opacity": 0
+              },
+              {
+                "at": 1,
+                "opacity": 0
+              }
+            ]
+          },
+          {
             "name": "frog-body",
             "origin": [
               90,
-              117
+              111
             ],
             "frames": [
               {
@@ -23354,15 +23845,15 @@
               },
               {
                 "at": 0.25,
-                "scaleY": 1.12
+                "scaleY": 1.02
               },
               {
                 "at": 0.43,
-                "scaleY": 0.92
+                "scaleY": 0.96
               },
               {
                 "at": 0.71,
-                "scaleY": 1.1
+                "scaleY": 1.07
               },
               {
                 "at": 1
@@ -23372,8 +23863,8 @@
           {
             "name": "frog-head",
             "origin": [
-              92,
-              94
+              91,
+              91
             ],
             "frames": [
               {
@@ -23381,30 +23872,44 @@
               },
               {
                 "at": 0.08,
-                "y": 3
+                "y": 2
               },
               {
-                "at": 0.19,
-                "y": -10,
-                "rotate": 6
+                "at": 0.2,
+                "x": -2,
+                "y": -3,
+                "rotate": -3
               },
               {
-                "at": 0.37,
-                "y": -5,
-                "rotate": -6
+                "at": 0.25,
+                "x": -2,
+                "y": 2,
+                "rotate": -3
+              },
+              {
+                "at": 0.35,
+                "x": 2,
+                "y": 2,
+                "rotate": 3
               },
               {
                 "at": 0.5,
-                "y": -13,
-                "rotate": -9
+                "x": 3,
+                "y": -7,
+                "rotate": 4
               },
               {
-                "at": 0.81,
-                "y": -5
+                "at": 0.69,
+                "y": -4,
+                "rotate": 2
               },
               {
-                "at": 0.93,
+                "at": 0.79,
                 "y": 2
+              },
+              {
+                "at": 0.91,
+                "y": -0.7
               },
               {
                 "at": 1
@@ -23440,33 +23945,40 @@
           {
             "name": "left-paw",
             "origin": [
-              72,
-              97
+              48,
+              84
             ],
             "frames": [
               {
                 "at": 0
               },
               {
-                "at": 0.16999999999999998,
-                "y": -6,
-                "rotate": 7
+                "at": 0.13999999999999999
+              },
+              {
+                "at": 0.183,
+                "y": -3,
+                "rotate": -9
               },
               {
                 "at": 0.24,
-                "y": 8,
-                "rotate": 12
+                "y": 2.2,
+                "rotate": 4
               },
               {
-                "at": 0.32999999999999996,
-                "y": -3
+                "at": 0.29,
+                "y": -1.5
               },
               {
-                "at": 0.65
+                "at": 0.33999999999999997
+              },
+              {
+                "at": 0.56,
+                "y": -1
               },
               {
                 "at": 0.78,
-                "x": -6
+                "x": -4
               },
               {
                 "at": 1
@@ -23476,33 +23988,40 @@
           {
             "name": "right-paw",
             "origin": [
-              110,
-              97
+              119,
+              81
             ],
             "frames": [
               {
                 "at": 0
               },
               {
-                "at": 0.27999999999999997,
-                "y": -6,
-                "rotate": 7
+                "at": 0.24999999999999997
+              },
+              {
+                "at": 0.293,
+                "y": -3,
+                "rotate": 9
               },
               {
                 "at": 0.35,
-                "y": 8,
-                "rotate": 12
+                "y": 2.2,
+                "rotate": -4
               },
               {
-                "at": 0.43999999999999995,
-                "y": -3
+                "at": 0.39999999999999997,
+                "y": -1.5
               },
               {
-                "at": 0.65
+                "at": 0.44999999999999996
+              },
+              {
+                "at": 0.56,
+                "y": -1
               },
               {
                 "at": 0.78,
-                "x": -6
+                "x": -4
               },
               {
                 "at": 1
@@ -23671,32 +24190,32 @@
       },
       "variants": {
         "mini": {
-          "url": "/art/v4/gift-frogboard-matcha-ceramic-mini.dd6527726ab6.svg",
+          "url": "/art/v4/gift-frogboard-matcha-ceramic-mini.1a2ed76e7d40.svg",
           "width": 24,
           "height": 24,
-          "bytes": 1891,
-          "sha256": "dd6527726ab60174dda05bb10892fc6d4387faea4cc8a76a9ef050d5a9c74700"
+          "bytes": 1960,
+          "sha256": "1a2ed76e7d4086a626c1c833d5aafb7be5baa4cd229f68d30f494193053572c9"
         },
         "card": {
-          "url": "/art/v4/gift-frogboard-matcha-ceramic-card.f2fb91307e4a.svg",
+          "url": "/art/v4/gift-frogboard-matcha-ceramic-card.68b5be421dda.svg",
           "width": 256,
           "height": 256,
-          "bytes": 16193,
-          "sha256": "f2fb91307e4ac046f654c3affb25b438c0eb4d894e65d46877509368e6c68b0e"
+          "bytes": 18668,
+          "sha256": "68b5be421dda1c369c06ba4252f1b7040b70676a52686afd8a434ab1b775772b"
         },
         "detail": {
-          "url": "/art/v4/gift-frogboard-matcha-ceramic-detail.e1f83d72b649.svg",
+          "url": "/art/v4/gift-frogboard-matcha-ceramic-detail.894cd80b5806.svg",
           "width": 256,
           "height": 256,
-          "bytes": 20378,
-          "sha256": "e1f83d72b649ada1d5a53028e2e78c32d7657818b07cc0fd853ad58f3aa94cfe"
+          "bytes": 24651,
+          "sha256": "894cd80b5806f3920e68a2aaa9b1b0df6156d1e32043f8ed1531861b5a18b90d"
         },
         "silhouette": {
-          "url": "/art/v4/gift-frogboard-matcha-ceramic-silhouette.11ccd9215380.svg",
+          "url": "/art/v4/gift-frogboard-matcha-ceramic-silhouette.d9f986fd1ddf.svg",
           "width": 256,
           "height": 256,
-          "bytes": 632,
-          "sha256": "11ccd921538093874c56c4cea9c94a8585d204a897d044e35215c381b504dbbd"
+          "bytes": 622,
+          "sha256": "d9f986fd1ddf09be4dd38b83556801bd8737625a715e0ad9133af29fbac9d428"
         }
       },
       "sources": [],
@@ -23705,8 +24224,11 @@
       "newlyDrawn": [
         "optical miniature",
         "object geometry",
+        "far-gaze",
         "far-lid",
+        "near-gaze",
         "near-lid",
+        "closed-eyes",
         "frog-body",
         "frog-head",
         "greeting",
@@ -23730,10 +24252,10 @@
       "motif": "Ripples",
       "description": "A soft finger slips on the polished heart key.",
       "acquisitionPolicy": "capsule-only",
-      "artRevision": "atelier-03",
-      "edition": "atelier-03",
+      "artRevision": "atelier-04",
+      "edition": "atelier-04",
       "presentation": "Original layered artwork with named mechanical or textile parts",
-      "storyboard": "Pepe leans over two keys and blinks. A tiny hello lights up as the heart cap jumps and seats again.",
+      "storyboard": "Pepe watches his fingers type, looks toward the display and blinks. A tiny hello lights up as the heart cap jumps and seats again.",
       "theme": "Afterhours Desk",
       "occasion": "Hello",
       "acquisition": "Open an eligible Choice Capsule, choose with family stamps or receive an owned copy.",

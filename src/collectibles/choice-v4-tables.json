@@ -758,7 +758,7 @@
         "name": "Office Beige",
         "material": "Worn ABS and soft rubber",
         "description": "Two tall keys spring back as Pepe types hi.",
-        "alt": "Pepe leans over a beige six-key keyboard with a red heart key.",
+        "alt": "Pepe in a blue sweater leans over a beige keyboard with a red heart key.",
         "familyId": "frogboard",
         "tier": "Common",
         "weight": 5000,
@@ -770,7 +770,7 @@
           "foreground": "#fff9ea"
         },
         "motif": "Key legends",
-        "artRevision": "atelier-03",
+        "artRevision": "atelier-04",
         "acquisitionPolicy": "capsule-only"
       },
       {
@@ -778,7 +778,7 @@
         "name": "Smoke Circuit",
         "material": "Smoked acrylic and copper",
         "description": "Light follows the traces beneath the low switches.",
-        "alt": "Pepe taps the low keys of a smoked acrylic keyboard.",
+        "alt": "Pepe in a blue sweater taps the low keys of a smoked acrylic keyboard.",
         "familyId": "frogboard",
         "tier": "Uncommon",
         "weight": 3500,
@@ -790,7 +790,7 @@
           "foreground": "#eff8ff"
         },
         "motif": "Circuit traces",
-        "artRevision": "atelier-03",
+        "artRevision": "atelier-04",
         "acquisitionPolicy": "capsule-only"
       },
       {
@@ -798,7 +798,7 @@
         "name": "Matcha Ceramic",
         "material": "Glazed ceramic and rubber",
         "description": "A soft finger slips on the polished heart key.",
-        "alt": "Pepe rests his hands on the green glazed keys of a ceramic keyboard.",
+        "alt": "Pepe rests his blue sleeves and green hands on a glazed ceramic keyboard.",
         "familyId": "frogboard",
         "tier": "Rare",
         "weight": 1500,
@@ -810,7 +810,7 @@
           "foreground": "#edfff7"
         },
         "motif": "Ripples",
-        "artRevision": "atelier-03",
+        "artRevision": "atelier-04",
         "acquisitionPolicy": "capsule-only"
       }
     ]

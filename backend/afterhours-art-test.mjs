@@ -41,8 +41,12 @@ try {
       assert.ok(clip.layers.length>=4,id);
       if(family.id==='frogboard'){
         assert.match(item.alt,/Pepe/);
-        for(const name of ['near-lid','far-lid','first-key','second-key','heart']){
+        for(const name of ['near-lid','far-lid','closed-eyes','near-gaze','far-gaze','left-paw','right-paw','first-key','second-key','heart']){
           assert.ok(clip.layers.some(layer=>layer.name===name),id+' '+name);
+        }
+        const pose=(part,at)=>clip.layers.find(l=>l.name===part).frames.find(frame=>frame.at===at);
+        for(const [key,paw,time] of [['first-key','left-paw',.24],['second-key','right-paw',.35]]){
+          assert.ok(pose(key,time).y>0&&pose(paw,time).y>0,id+' follows the key down');
         }
         assert.equal(card.querySelectorAll('[data-part="frog-head"] [clip-path]').length,2);
       }

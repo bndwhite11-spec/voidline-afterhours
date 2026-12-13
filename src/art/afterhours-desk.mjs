@@ -3,15 +3,16 @@ import {path,line,oval,rect,eye,group,tone,many,pair,ink,cream,coral,gold,edge,t
 
 export function frogboard(i,{move,gradient}){
   const [top,rim,wall]=[['#fff2cb','#ceb68d','#947674'],['#7399ac','#556179','#373856'],['#def6cd','#7dbc9d','#476578']][i];
-  const plastic=gradient('pbt',[top,rim]),rubber=gradient('rubber',['#a4d365','#73b444','#498535']);
-  const pepe=keyboardPepe('PREFIX-pepe',(name,content)=>{
-    const far=name==='far-lid';
-    return move(name,far?133:91,far?69:76,content,
-      [.12],[.19,{y:-4}],[.43,{y:-2}],[.54,{y:-6}],[.71],[.746,{y:far?14:16}],[.77,{y:far?14:16}],[.8,{y:-1}],[.84]);
-  });
-  const face=group('translate(3 11) scale(.74 .57)',pepe.drawing);
-  const frog=move('frog-body',90,117,oval(89,96,46,15,rubber,edge),[.25,{scaleY:1.12}],[.43,{scaleY:.92}],[.71,{scaleY:1.1}])+
-    move('frog-head',92,94,face,[.08,{y:3}],[.19,{y:-10,rotate:6}],[.37,{y:-5,rotate:-6}],[.5,{y:-13,rotate:-9}],[.81,{y:-5}],[.93,{y:2}]);
+  const plastic=gradient('pbt',[top,rim]),rubber=gradient('rubber',['#b0db68','#83c453','#509341']);
+  const shirt=gradient('shirt',['#79bffc','#4582d3','#244b94']);
+  const pepe=keyboardPepe('PREFIX-pepe',move);
+  const shoulders=path('M39 103Q36 83 56 75Q88 66 119 75Q138 82 134 98Q133 103 124 107Q83 115 39 103Z',shirt,edge)+
+    path('M53 82Q73 70 121 83L120 94Q88 113 53 95Z','#203967')+
+    line('M45 89Q53 76 72 80M76 103l10 2','#97d3ff',2.1)+
+    line('M78 94Q90 104 108 96','#6097e0',2.5);
+  const frog=move('frog-body',90,111,shoulders,[.25,{scaleY:1.02}],[.43,{scaleY:.96}],[.71,{scaleY:1.07}])+
+    move('frog-head',91,91,pepe.drawing,[.08,{y:2}],[.2,{x:-2,y:-3,rotate:-3}],[.25,{x:-2,y:2,rotate:-3}],
+      [.35,{x:2,y:2,rotate:3}],[.5,{x:3,y:-7,rotate:4}],[.69,{y:-4,rotate:2}],[.79,{y:2}],[.91,{y:-.7}]);
   const shell=path('M42 108 202 94Q209 94 212 100L227 173V190Q227 197 220 198L41 213Q29 212 29 203V181Z',wall,edge)+
     path('M42 105Q42 102 49 101L202 91Q210 91 212 99L227 172Q228 182 220 183L41 197Q28 197 29 185Z',plastic,edge)+
     line('M34 191Q35 194 42 194L218 180',top,2)+fastener(46,204)+fastener(212,191)+
@@ -30,16 +31,29 @@ export function frogboard(i,{move,gradient}){
   }
   const display=group('rotate(-5 189 122)',rect(168,98,38,38,6,ink)+rect(171,101,32,31,4,'#213c3d')+
     move('greeting',187,118,line('M178 109v15m0-7q8-5 8 1v6m8-9v9m0-15v1','#c3fc81',3),[.03,{opacity:0}],[.4,{opacity:0}],[.48])+line('M173 103h16','#467973',2));
-  const paws=pair(j=>{const x=j?110:72,t=j?.35:.24;return move(j?'right-paw':'left-paw',x,97,
-    path(`M${x-7} 98q-9 14-3 20q9 6 17-1q3-4-2-9l1-7`,rubber,thin)+line(`M${x-6} 114l-1 5m7-4v5`,'#497249',1.3),
-    [t-.07,{y:-6,rotate:7}],[t,{y:travel+4,rotate:12}],[t+.09,{y:-3}],[.65],[.78,{x:i===2?-6:0}]);});
+  // Each knitted sleeve pivots from its shoulder. The three fingertips
+  // travel with their key and settle on its upper edge.
+  const paws=pair(j=>{
+    const x=j?104:63,y=j?100:103,t=j?.35:.24;
+    const sleeve=path('M-14-20C-25-20-29-4-22 2Q-17 7-10 6L2-4Q1-12-5-16Q-10-20-14-20Z',shirt,edge)+
+      line('M-21-10Q-20-15-16-16','#9ed9fe',2.2)+line('M-23-2L-18-7M-9-12l6 2','#275191',1.5)+
+      path('M-19 4Q-19-6-9-9Q-4-10-2-6L-9 9Q-18 10-19 4Z','#3771c9',thin)+
+      line('M-18 1l5 3m-2-8 5 3m-2-6 5 3','#8fcaf6',1.3);
+    const fingers=path('M-13 3Q-9-8 1-5Q10-4 13 4C15 9 12 12 9 10C9 15 4 17 1 13C0 18-7 16-8 12Q-16 11-13 3Z',rubber,edge)+
+      line('M-8 12Q-9 8-6 6M1 13Q2 9 0 5M9 10Q9 5 6 3','#356035',1.45)+
+      line('M-8 2Q-5-2 0-2m-5 13v1m10-2v1','#d4ef91',2);
+    const arm=group(`translate(${x} ${y}) scale(${j?-1:1} 1)`,sleeve+fingers);
+    return tone(.25,oval(x,y+12,15,4,ink))+
+      move(j?'right-paw':'left-paw',x+(j?15:-15),y-19,arm,[t-.1],[t-.057,{y:-3,rotate:j?9:-9}],
+        [t,{y:travel*.55,rotate:j?-travel:travel}],[t+.05,{y:-1.5}],[t+.1],[.56,{y:-1}],[.78,{x:i===2?-4:0}]);
+  });
   return {duration:2800,drawing:move('keyboard',129,190,shell+many(6,key)+display+frog+paws+
     oval(195,155,14,13,wall,thin)+oval(195,151,13,12,plastic,thin)+line('M195 144l5 4',wall,2)+(i===2?line('M187 157q-5-6 0-12',cream,2.5)+line('M53 203l34-3m74-6 32-3',gold,1.8):i===0?line('M161 195l7 1m-5 1 4-4m29-18 8-3',wall,1.2):''),
     [.02,{x:-15,y:2}],[.12,{x:3}],[.17]),
     mini:rect(2,9,20,12,3,wall)+rect(2,8,20,11,2,rim)+many(6,j=>rect(4+(j%3)*5,10+(j>2?4:0),4,3,1,j===3?coral:top))+
-      group('translate(.2 -.6) scale(.75 .66)',pepe.mini)+rect(18,10,3,3,1,ink),
-    outline:'M29 182 44 102 55 99Q41 92 46 68L53 59Q50 32 69 32Q78 31 83 37Q103 16 117 33L120 45Q132 49 137 62Q161 69 138 77Q135 88 116 96L209 90 227 175 227 195 29 214Z',
-    storyboard:'Pepe leans over two keys and blinks. A tiny hello lights up as the heart cap jumps and seats again.'};
+      rect(3,7,11,4,1,'#4486d0')+group('translate(1 0) scale(.72 .65)',pepe.mini)+pair(j=>oval(5+j*6,10.6,1.45,1.23,'#8cc953', 'stroke="#244338" stroke-width=".64"'))+rect(18,10,3,3,1,ink),
+    outline:'M29 182 42 108Q32 93 46 83L48 80Q35 62 51 47C51 21 75 10 93 26C106 8 137 13 138 42Q155 55 143 65L132 82L137 95L209 90 227 175 227 195 29 214Z',
+    storyboard:'Pepe watches his fingers type, looks toward the display and blinks. A tiny hello lights up as the heart cap jumps and seats again.'};
 }
 
 export function bufferCat(i,{move,gradient}){

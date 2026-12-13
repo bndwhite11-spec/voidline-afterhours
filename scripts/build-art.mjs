@@ -86,7 +86,11 @@ const compiled=await build({stdin:{contents:`import {installArt} from './src/art
 // (the normal source ZIP also contains that directory). Refuse a broken release.
 const inventoryFolder=new URL('../src/collectibles/',import.meta.url);
 const editionFiles=(await readdir(inventoryFolder)).filter(name=>/^choice-v\d+-assets\.json$/.test(name));
-const archives=[...editionFiles.map(name=>new URL(name,inventoryFolder)),new URL('../src/art/historical-variants/index.json',import.meta.url)];
+const archives=[
+ ...editionFiles.map(name=>new URL(name,inventoryFolder)),
+ new URL('../src/art/historical-variants/index.json',import.meta.url),
+ new URL('../src/art/historical-variants/frogboard-pepe-01.json',import.meta.url)
+];
 for(const archive of archives){
  const table=path.basename(archive.pathname);
  const pinned=JSON.parse(await readFile(archive,'utf8'));

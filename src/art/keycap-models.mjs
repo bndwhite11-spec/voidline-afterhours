@@ -142,7 +142,7 @@ function capStructure(id,t,kind,detail) {
   return clear?'<g mask="url(#'+id+'-resin-window)">'+solid+'</g>'+path(clearWindow,'#68d8ab','fill-opacity=".15" stroke="#a8f0d2" stroke-width="1.2"'):solid;
 }
 
-function eyes(id,t,kind,wrapLid=part) {
+function eyes(id,t,kind) {
   const relief=paint(id,'relief'),lids=paint(id,'lids');
   const far='M112 70 Q125 54 148 62 Q146 74 137 81 Q125 88 114 80Z';
   const near='M73 78 Q82 62 111 69 Q111 76 104 85 Q90 98 76 88 Q72 85 73 78Z';
@@ -154,7 +154,7 @@ function eyes(id,t,kind,wrapLid=part) {
       'M65 61Q82 45 112 60L114 74Q104 72 95 75Q81 79 72 83Z';
     const lidEdge=farEye?'M113 75Q128 67 150 65':'M72 83Q94 71 113 74';
     const lid=path(lidShape,lids)+line(lidEdge,t.faceInk,2.35)+line(farEye?'M115 72Q130 66 143 64':'M75 79Q91 72 106 72',t.luster,1.35);
-    const lidGroup=wrapLid(farEye?'far-lid':'near-lid',lid);
+    const lidGroup=part(farEye?'far-lid':'near-lid',lid);
     return path(edge,t.white,`stroke="${t.faceInk}" stroke-width="2.4"`)+
       inside(id+(farEye?'-eye-far':'-eye-near'),
         ellipse(cx,cy,6.9,8.2,t.iris)+ellipse(cx+1.3,cy-.1,3.7,5.4,t.faceInk)+ellipse(cx-.8,cy-1.7,1.35,1.3,'#fff7d9')+lidGroup)
@@ -167,7 +167,7 @@ function eyes(id,t,kind,wrapLid=part) {
     +line('M109 65q4-9 9-13',t.skin[1],2.2);
 }
 
-function face(id,t,kind,detail,wrapLid) {
+function face(id,t,kind,detail) {
   const mineral=kind==='meteor',clear=kind==='terminal';
   const drop=path(head,t.outline,'transform="translate(0 2.7)" opacity=".76"');
   const cranium=path(head,paint(id,'skin'),`stroke="${t.outline}" stroke-width="2.2" ${clear?'fill-opacity=".87"':''}`);
@@ -185,7 +185,7 @@ function face(id,t,kind,detail,wrapLid) {
     +line('M74 119Q81 119 88 123Q106 134 126 129Q141 126 154 120Q164 116 175 115',t.faceInk,2.35)
     +line('M78 114q7 1 14 5m43 9q9-3 15-6',t.mouth[0],1.5)
     +line('M76 120q-3-2-6 0',t.faceInk,1.35);
-  return drop+cranium+plane+jowl+cheek+eyes(id,t,kind,wrapLid)
+  return drop+cranium+plane+jowl+cheek+eyes(id,t,kind)
     +path('M157 88Q164 86 172 92 M151 91Q153 88 157 89','none',`stroke="${t.skin[2]}" stroke-width="2.3" stroke-linecap="round"`)
     +line('M183 96q7 .4 10 3',t.relief[0],2)+dimple+lips+accents;
 }
@@ -297,19 +297,65 @@ function draw(id,kind,variant,finish=true) {
     '<g transform="translate(0 -8)">'+part('keycap',capStructure(id,t,kind,detail)+clearGuide+face(id,t,kind,detail)+ornament(id,t,kind,detail)+(finish?line(skirtFinishes[kind][0],skirtFinishes[kind][1],1.3):''))+'</g>';
 }
 
-// The keyboard uses the same face and optical miniature as the Desk Green
-// keycap. The keyboard's animation controls the lids in local face coordinates.
-export function keyboardPepe(id,wrapLid) {
-  const theme={...palettes.desk,
-    skin:['#a4d365','#73b444','#52933b','#34602f'],
-    relief:['#b1dd6e','#88c655','#67a945','#50913e'],
-    lids:['#90c958','#74ae45','#498535'],
-    mouth:['#ffaf78','#e47754','#ad4838'],
-    iris:'#2a3629',faceInk:'#1d2c22',outline:'#1d382b',white:'#fffdeb'
+// On the keyboard Pepe sits upright. Keep the keycap's two-piece smile,
+// with a rounder cheek and a separate, downturned gaze towards each key.
+export function keyboardPepe(id,move) {
+  const ink='#1c3732',rim='stroke="'+ink+'" stroke-width="2.2" stroke-linejoin="round"';
+  const paints=gradient(id+'-skin',['#aedb64','#7ebf51','#549543','#346d43'],'28%')+
+    gradient(id+'-cheek',['#abe062','#83c34f','#61a446'],'18%')+
+    gradient(id+'-lid',['#c7eb7d','#90ce5a','#70b049'])+
+    gradient(id+'-lip',['#ffb376','#f38150','#c54e3d'])+
+    gradient(id+'-white',['#e5ddbf','#fff9de','#ffffee']);
+  const headShape='M43 64Q42 54 51 47C51 21 75 10 93 26C106 8 137 13 138 42Q148 48 148 57Q148 62 143 65C142 80 124 93 99 94C74 97 52 90 45 76Q42 70 43 64Z';
+  const cheek=path('M46 63Q47 50 60 51C69 59 91 55 101 54Q121 52 133 47Q145 47 146 57Q145 62 139 63Q127 79 89 77Q77 76 68 71Q60 63 55 73Q46 73 46 63',paint(id,'cheek'))+
+    line('M49 61q1-5 6-6m-1 21q7 10 22 11', '#b3dc6f',2)+
+    path('M58 79Q84 96 130 78Q114 92 87 91Q67 90 58 79Z','#437c3c')+
+    line('M81 88q13 4 29-1','#9ace5c',1.4)+
+    line('M61 59q10 6 21 2m26-6q13 3 21-4','#498537',1.5)+
+    line('M67 64l7 1m41-6 6-1','#d2ee85',1.5)+
+    line('M120 63l2-1m7-1 1.4.3','#447632',1.8);
+  const outlines={
+    far:'M99 43C100 32 117 28 129 35Q137 40 131 46C124 53 108 56 100 50Z',
+    near:'M59 46C59 35 81 30 95 39Q104 46 96 53C85 62 66 59 60 53Q58 50 59 46Z'
   };
-  const paints=['skin','relief','lids','mouth'].map(key=>gradient(id+'-'+key,theme[key])).join('');
-  return {drawing:'<defs>'+paints+eyeClips(id)+'</defs>'+face(id,theme,'desk',true,wrapLid),
-    mini:tinyFace(theme)};
+  function gaze(far){
+    const key=far?'far':'near',mask=id+'-'+key;
+    const outline=outlines[key];
+    const x=far?118:81,y=far?43:48;
+    const edge=far?'M96 44Q115 36 136 39':'M56 47Q77 40 102 46';
+    const lid=path(edge+'L142 12H50Z',paint(id,'lid'))+line(edge,ink,2.35)+
+      line(far?'M102 39Q119 34 130 36':'M62 43Q79 39 95 43','#c7e981',1.35);
+    const pupil=ellipse(x,y,7.5,8.5,'#294438')+ellipse(x+.5,y+.7,6.1,7.5,'#14232a')+
+      ellipse(x-2.3,y-.6,2.05,1.85,'#fff')+ellipse(x+3.2,y+3.4,.95,.9,'#9ae5cb');
+    return path(outline,paint(id,'white'))+
+      inside(mask,move(key+'-gaze',x,y,pupil,[.09],[.17,{x:-3.5,y:1}],[.26,{x:-3.5,y:1}],
+        [.31,{x:1,y:1}],[.4,{x:1,y:1}],[.49,{x:4.4,y:-1.2}],[.68,{x:4.4,y:-1.2}],[.765])+
+        move(key+'-lid',x,y,lid,[.12],[.19,{y:-2}],[.36,{y:-1}],[.49,{y:-4}],[.67,{y:-3}],[.716],
+          [.748,{y:far?17:19}],[.768,{y:far?17:19}],[.81,{y:-1}],[.87]))+
+      line(outline,ink,1.85);
+  }
+  const sockets=path('M94 29Q104 15 118 18Q133 20 136 40Q115 31 100 45Z',paint(id,'lid'))+
+    line('M101 31Q107 21 118 22Q125 22 129 29','#ddf49c',2)+
+    line('M103 35Q116 26 129 33','#518c39',1.5)+gaze(true)+
+    path('M53 47Q55 22 75 21Q96 20 100 45Q80 35 53 47',paint(id,'lid'))+
+    line('M58 35Q64 23 78 25','#e1f69c',2.4)+
+    line('M62 38Q74 29 90 35M94 27Q99 33 100 42','#477939',1.5)+gaze(false);
+  const smile='<g transform="translate(15 5.5) scale(.683 .55)">'+
+    path(lowerLip,'#df6748','stroke="#563d29" stroke-width="2.8"')+
+    path(upperLip,paint(id,'lip'),'stroke="#643824" stroke-width="2.5"')+
+    line('M73 119C90 119 97 134 125 129C144 126 158 115 176 115','#562f24',3.1)+
+    line('M79 114Q87 114 94 118M108 136Q115 138 126 135','#ffd69d',2.6)+'</g>'+
+    line('M65 65Q60 65 59 70M134 64q3-1 4 3','#425932',1.8);
+  const defs=paints+Object.entries(outlines).map(([key,d])=>clip(id+'-'+key,path(d,'#fff'))).join('');
+  const blink=move('!closed-eyes',98,49,
+    line('M61 49Q77 60 98 49M102 47Q117 54 132 43',ink,2.1),
+    [.733,{opacity:0}],[.746],[.77],[.79,{opacity:0}]);
+  const drawing='<defs>'+defs+'</defs>'+path(headShape,paint(id,'skin'),rim)+cheek+sockets+blink+smile;
+  const mini=path('M3.5 9Q4 1 10 3Q17-1 18 7Q21 12 16 14Q3 17 3.5 9Z','#8ac855','stroke="#18372b" stroke-width="1"')+
+    path('M5 7Q8 6 11 7C10 11 5 10 5 7M11 7Q14 5 17 6C16 9 12 10 11 7','#fffde9')+
+    ellipse(8.3,7.6,1,1,ink)+ellipse(14.1,6.8,1,1,ink)+line('M5 7h6l6-1',ink,.9)+
+    line('M6 11q4 2.7 11-1','#ff8450',2.3)+line('M6 11q4 2.7 11-1','#7c402a',.8);
+  return {drawing,mini};
 }
 
 function tinyFace(t) {
