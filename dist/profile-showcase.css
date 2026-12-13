@@ -71,3 +71,28 @@ html.vh-reduced-motion .ps-editor *{scroll-behavior:auto!important;animation:non
 .ps-offer-positions>button{text-align:left;display:grid;gap:4px;padding:12px 14px;white-space:normal}
 .ps-offer-positions>button>b{font-weight:550}
 .ps-offer-positions>button>span{color:var(--vh-muted);font-size:calc(.75rem * var(--vl-text-scale,1));line-height:1.5}
+
+/* Composition controls share the same three positions as the published shelf. */
+.vp-studio .ps-heading h3{display:none}
+.ps-scene-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ps-scene-settings select{min-width:0;max-width:100%;min-height:44px;text-overflow:ellipsis}
+.ps-rewards{margin:12px 0;border-block:1px solid var(--vh-line)}
+.ps-rewards summary{cursor:pointer;padding-block:12px;min-height:44px;color:var(--vh-text);line-height:1.5}
+.ps-rewards summary:focus-visible{outline:2px solid var(--vh-accent);outline-offset:-2px}
+.ps-rewards ul{margin:0 0 12px;padding-left:18px}
+.ps-rewards li{margin:6px 0;overflow-wrap:anywhere}
+.ps-rewards small{color:var(--vh-muted)}
+.ps-rewards .ps-set{border-top:1px solid var(--vh-line-soft);margin-left:12px}
+.ps-rewards .ps-fine{margin-bottom:12px}
+.ps-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ps-rail button{padding:6px;display:grid;align-content:start;justify-items:center;gap:4px;color:var(--vh-text);background:var(--vh-side);border:1px solid var(--vh-line);border-radius:9px;cursor:pointer;min-width:0}
+.ps-rail button[draggable=true]{cursor:grab}
+.ps-rail button:is(:hover,.ps-drop-target){border-color:var(--vh-accent);background:var(--vh-selected)}
+.ps-rail button.ps-drop-target{outline:2px dashed var(--vh-accent);outline-offset:-4px}
+.ps-rail button>*{pointer-events:none}
+.ps-rail button>span{display:grid;place-items:center;width:100%;height:clamp(44px,18cqi,80px);font-size:1.4em;color:var(--vh-accent)}
+.ps-rail .vc-art,.ps-rail :is(img,svg){display:block;max-width:100%;height:clamp(44px,18cqi,80px);width:auto;object-fit:contain}
+.ps-rail button small{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(.75rem * var(--vl-text-scale,1))}
+.ps-editor .ps-help{margin:10px 0 14px}
+.ps-reorder{flex-wrap:wrap}
+@container showcase-editor (max-width:350px){.ps-scene-settings{grid-template-columns:minmax(0,1fr)}}

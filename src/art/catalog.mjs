@@ -1,3 +1,4 @@
+import {afterhoursEditions} from './afterhours-editions.mjs';
 import {opticalEmblems} from './profile-emblems.mjs';
 import {originals,earned} from './badges-originals.mjs';
 import {culture} from './badges-culture.mjs';
@@ -32,7 +33,7 @@ const legacy={...originals,...culture,...extras,...genre,...gifts,...telegramCha
 const previousCatalog=Object.fromEntries(Object.entries(legacy).map(([id,a])=>[id,webSources[id]?createWebArt(a,webSources[id]):a]));
 export const studioIds=Object.freeze(Object.keys(studioObjects));
 const expansion=Object.fromEntries(Object.entries({...tapeModels,...tankModels}).filter(([id])=>Object.hasOwn(collectibleModels,id)));
-const modelArtwork={...plushModels,...keycapModels,...expansion,...cartridgeEditions,...terminalEditions,...volumeEditions};
+const modelArtwork={...plushModels,...keycapModels,...expansion,...cartridgeEditions,...terminalEditions,...volumeEditions,...afterhoursEditions};
 const originalsByModel=Object.fromEntries(Object.entries(modelArtwork).map(([id,art])=>{
  const model=collectibleModels[id];
  if(!model)throw Error('Unknown model master '+id);

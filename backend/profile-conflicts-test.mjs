@@ -93,9 +93,70 @@ test('an expected-revision-only client cannot replace a newer saved profile',asy
  const old=(await f.ok('self','/api/profiles/me')).profile;await f.ok('self','/api/profiles/me',{bio:'New server value'});const r=await f.call('self','/api/profiles/me',{avatar:'ghost',expectedRevision:old.revision});assert.equal(r.status,409);assert.equal(r.data.error.code,'profile_conflict');assert.equal(r.data.profile.avatar,'moon');assert.equal(r.data.profile.bio,'New server value');
 }finally{f.sqlite.close();}});
 
+test('scenes have independent visibility and revision checks while placements leave ownership intact',async()=>{
+ const f=await fixture();try{
+  const id=gift(f),initial=(await f.ok('self','/api/profiles/me')).profile;
+  assert.equal(initial.showcaseScene,'desk');assert.equal(initial.showcaseFinish,'graphite');
+  const scene={showcaseScene:'bookshelf',showcaseFinish:'walnut',showcaseSlots:[{slot:2,instanceId:id,featured:true,showSender:false}]};
+  const saved=(await f.ok('self','/api/profiles/me',{...scene,baseValues:baseFor(initial,scene)})).profile;
+  assert.equal(saved.showcase[0].slot,2);assert.ok(saved.showcase[0].featured);
+  const changed=(await f.ok('self','/api/profiles/me',{showcaseScene:'case'})).profile;
+  assert.ok(changed.revision>saved.revision);
+  const stale=await f.call('self','/api/profiles/me',{showcaseScene:'desk',baseValues:{showcaseScene:'bookshelf'}});
+  assert.equal(stale.status,409);assert.deepEqual(stale.data.conflicts,['showcaseScene']);
+  f.sqlite.prepare('UPDATE gift_instances SET pending_transfer_id=? WHERE id=?').run('private-reservation',id);
+  assert.equal((await f.ok('self','/api/profiles/me')).profile.showcase[0].pending_transfer_id,'private-reservation');
+  const friend=(await f.ok('friend','/api/profiles/self')).profile;
+  assert.equal(friend.showcaseScene,'case');assert.equal(friend.showcaseFinish,'walnut');
+  assert.equal('pending_transfer_id' in friend.showcase[0],false);
+  await f.ok('self','/api/profiles/me',{collectionVisibility:'private'});
+  const hidden=(await f.ok('friend','/api/profiles/self')).profile;
+  for(const key of ['showcaseScene','showcaseFinish','showcase'])assert.equal(Object.hasOwn(hidden,key),false);
+  await f.ok('self','/api/profiles/me',{showcaseSlots:[]});
+  assert.equal(f.sqlite.prepare('SELECT owner_id FROM gift_instances WHERE id=?').get(id).owner_id,'self');
+ }finally{f.sqlite.close();}
+});
+
+test('re-reading a profile scene after a concurrent edit never mixes an old finish with the new placement',async()=>{
+ const f=await fixture();try{
+  await f.ok('self','/api/profiles/me',{showcaseScene:'desk',showcaseFinish:'walnut'});
+  let changed=false;
+  f.db.afterRead=sql=>{
+   if(changed||sql!=='SELECT * FROM profile_preferences WHERE account_id=?')return;
+   changed=true;f.db.afterRead=null;
+   f.sqlite.prepare("UPDATE profile_preferences SET showcase_scene='bookshelf',showcase_finish='porcelain' WHERE account_id='self'").run();
+   f.sqlite.prepare("INSERT INTO gift_showcase(account_id,slot,instance_id,show_sender) VALUES('self',2,?,0)").run(gift(f));
+  };
+  const profile=(await f.ok('friend','/api/profiles/self')).profile;
+  assert.ok(changed);assert.equal(profile.showcase[0].slot,2);
+  assert.equal(profile.showcaseFinish,'porcelain');assert.equal(profile.showcaseScene,'bookshelf');
+  assert.equal(profile.revision,undefined);
+ }finally{f.sqlite.close();}
+});
+
+test('family plates require permanent discovery of the frozen set and can only be equipped by the earning account',async()=>{
+ const f=await fixture();try{
+  const patch={showcaseFinish:'chudjak-plush.v1'};
+  const codes=async(body,user='self')=>(await f.call(user,'/api/profiles/me',body)).status;
+  assert.equal(await codes({showcaseScene:'invented'}),400);
+  assert.equal(await codes({showcaseFinish:'<script>'}),400);
+  assert.equal(await codes(patch),403);
+  const models=f.sqlite.prepare('SELECT model_id FROM family_stamp_catalogue WHERE finish_id=?').all(patch.showcaseFinish);
+  assert.equal(models.length,6);
+  const discover=f.sqlite.prepare("INSERT INTO collectible_discoveries(account_id,model_id,discovered_at) VALUES('self',?,1)");
+  for(const model of models.slice(0,-1))discover.run(model.model_id);
+  assert.equal(await codes(patch),403);
+  discover.run(models.at(-1).model_id);
+  assert.equal((await f.ok('self','/api/profiles/me',patch)).profile.showcaseFinish,patch.showcaseFinish);
+  assert.equal(await codes(patch,'friend'),403);
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) n FROM family_finishes WHERE account_id='self'").get().n,1);
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) n FROM gift_instances WHERE owner_id='self'").get().n,0);
+ }finally{f.sqlite.close();}
+});
+
 test('all supported fields fit D1 binding limits and a single atomic profile save',async()=>{const f=await fixture();try{
  await f.ok('self','/api/profiles/me',{bio:'An authored profile sufficiently long.',avatar:'leaf'});ownDecoration(f);for(const id of ['fixture-two','fixture-three']){f.sqlite.prepare("INSERT INTO badge_definitions(id,name,description,requirement,rule,active,created_at,updated_at) VALUES(?,?,'Fixture award','Reviewed fixture','manual',1,1,1)").run(id,id);f.sqlite.prepare("INSERT INTO badge_awards(id,account_id,badge_id,issued_at,reason) VALUES(?,'self',?,1,'Isolated legitimate award fixture')").run('award-'+id,id);}const slots=[1,2,3].map(slot=>({slot,instanceId:gift(f,'instance-'+slot),showSender:slot===1})),old=(await f.ok('self','/api/profiles/me')).profile;
- const patch={displayName:'Complete profile',bio:'A changed and completed profile.',status:'Afterhours',avatar:'ghost',banner:'noise',accent:'gold',detailsVisibility:'public',collectionVisibility:'public',animationEnabled:true,badgeOrder:['profile-authored','fixture-two','fixture-three'],avatarMediaId:stagedImage(f,'avatar','a'),bannerMediaId:stagedImage(f,'banner','b'),nameStyle:'mono',profileFrame:'line',equippedId:'larp',showcaseSlots:slots};
+ const patch={displayName:'Complete profile',bio:'A changed and completed profile.',status:'Afterhours',avatar:'ghost',banner:'noise',accent:'gold',detailsVisibility:'public',collectionVisibility:'public',animationEnabled:true,badgeOrder:['profile-authored','fixture-two','fixture-three'],avatarMediaId:stagedImage(f,'avatar','a'),bannerMediaId:stagedImage(f,'banner','b'),nameStyle:'mono',profileFrame:'line',showcaseScene:'case',showcaseFinish:'walnut',equippedId:'larp',showcaseSlots:slots};
  const result=(await f.ok('self','/api/profiles/me',{...patch,expectedRevision:old.revision,baseValues:baseFor(old,patch)})).profile;for(const[key,value]of Object.entries(patch))assert.deepEqual(result[key],value,key);assert.ok(f.db.maxBindings<=100,'Every prepared statement must stay within D1 bind limits.');
 }finally{f.sqlite.close();}});
 

@@ -34,6 +34,26 @@ async function fixture(){
  async function ok(id,path,body){const result=await call(id,path,body);assert(result.status>=200&&result.status<300,path+':'+result.status+' '+result.data.error?.code);return result.data;}
  return{sqlite,db,env,calls,users,behavior,call,ok,advance:ms=>clock+=ms,enroll:(id='alice',extra={})=>ok(id,'enroll',{clientId:crypto.randomUUID(),deviceName:'Test dedicated browser',...extra})};
 }
+test('gift routing authorizes only an enrolled receipt participant and never takes note content',async()=>{
+ const f=await fixture();try{
+  const me=await f.enroll('alice'),peer=await f.enroll('bob');
+  f.sqlite.prepare("INSERT INTO social_requests(id,sender_id,recipient_id,state,created_at,updated_at) VALUES(?,?,?,'accepted',?,?)").run(crypto.randomUUID(),'alice','bob',1,1);
+  const body={requestId:'g1',catalogId:'gift-rose',recipientId:'bob',deviceId:me.deviceId,thankYou:false};
+  const send=overrides=>f.call('alice','gift-route',{...body,...overrides});
+  assert.equal((await send()).status,403);
+  f.sqlite.prepare("INSERT INTO cosmetic_gifts(id,sender_id,recipient_id,catalog_id,client_id,created_at) VALUES('g1','alice','bob','gift-rose','key',1)").run();
+  assert.deepEqual((await send()).data,{self:me.userId,peer:peer.userId});
+  assert.equal((await send({message:'not accepted'})).status,400);
+  assert.equal((await send({deviceId:peer.deviceId})).status,403);
+  assert.equal((await send({catalogId:'gift-tape'})).status,403);
+  const reply=()=>f.call('bob','gift-route',{...body,recipientId:'alice',deviceId:peer.deviceId,thankYou:true});
+  assert.equal((await reply()).status,403);
+  f.sqlite.prepare("UPDATE cosmetic_gifts SET state='opened'").run();
+  assert.equal((await reply()).status,200);
+  f.sqlite.prepare("INSERT INTO social_blocks(blocker_id,blocked_id,created_at) VALUES('alice','bob',1)").run();
+  assert.equal((await send()).status,403);assert.equal((await reply()).status,403);
+ }finally{f.sqlite.close();}
+});
 test('configuration is private, truthful and never exposes the signing key',async()=>{const f=await fixture();try{assert.equal((await f.call(undefined,'config')).status,401);delete f.env.MATRIX_JWT_SECRET;const config=await f.ok('alice','config');assert.equal(config.configured,false);assert.equal(config.encryptedDefaultReady,false);assert.equal(config.accountRestrictionsSynced,false);assert.equal(JSON.stringify(config).includes('SECRET'),false);assert.equal((await f.call('alice','enroll',{clientId:crypto.randomUUID()})).status,503);assert.equal(f.calls.length,0);}finally{f.sqlite.close();}});
 test('actual signed JWT is server-consumed, immutable-ID mapped and allocated a dedicated device',async()=>{const f=await fixture();try{const result=await f.enroll();assert.equal(result.userId,'@v_'+await authHash('alice')+':messages.example');assert.equal(result.accountId,'alice');assert.equal(result.deviceId,'DEVICE1');assert(result.accessToken);assert.equal(result.token,undefined);assert.equal(JSON.stringify(result).includes(f.env.MATRIX_JWT_SECRET),false);assert.equal(JSON.stringify(result).includes('eyJ'),false);const link=f.sqlite.prepare('SELECT * FROM matrix_account_links').get();assert.equal(link.matrix_user_id,result.userId);assert(link.verified_at);const issue=f.sqlite.prepare('SELECT * FROM matrix_enrollment_issues').get();assert.equal(issue.state,'confirmed');assert.equal(issue.matrix_device_id,result.deviceId);assert.equal(JSON.stringify(issue).includes(result.accessToken),false);assert.equal(JSON.stringify(link).includes(result.accessToken),false);}finally{f.sqlite.close();}});
 test('request identity, recent authentication, origin and CSRF are independently checked',async()=>{const f=await fixture();try{for(const extra of [{headers:{origin:'https://foreign.example'}},{omit:['x-voidline-csrf']}])assert.equal((await f.call('alice','enroll',{clientId:crypto.randomUUID()},extra)).status,403);assert.equal((await f.call('alice','enroll',{clientId:crypto.randomUUID(),expectedAccountId:'bob'})).status,409);assert.equal((await f.call('alice','enroll',{clientId:crypto.randomUUID(),matrixUserId:'@owner:messages.example'})).status,400);f.sqlite.prepare('UPDATE auth_sessions SET reauthenticated_at=? WHERE id=?').run(Date.now()-11*60000,f.users.get('alice').sessionId);assert.equal((await f.call('alice','enroll',{clientId:crypto.randomUUID()})).status,401);assert.equal(f.calls.length,0);}finally{f.sqlite.close();}});

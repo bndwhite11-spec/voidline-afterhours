@@ -6,12 +6,21 @@ import workshopArt from '../src/collectibles/choice-v2-assets.json' with {type:'
 import collectorTables from '../src/collectibles/choice-v3-tables.json' with {type:'json'};
 import collectorArt from '../src/collectibles/choice-v3-assets.json' with {type:'json'};
 
+import afterhoursTables from '../src/collectibles/choice-v4-tables.json' with {type:'json'};
+import afterhoursArt from '../src/collectibles/choice-v4-assets.json' with {type:'json'};
+
 // To change a published distribution, introduce a new edition and table version.
 // An earned capsule permanently references its immutable database edition.
 export const choiceEdition = 'afterhours-choice.v1';
 const expandedEdition='afterhours-choice.v2';
 export const collectorEdition='afterhours-choice.v3';
+export const afterhoursEdition='afterhours-choice.v4';
+export const isCollectorEdition=id=>id===collectorEdition||id===afterhoursEdition;
 export function activeEditionId(env) {
+  // Allow explicit rollback of *future* awards. Previously earned capsules
+  // are always opened against the immutable edition stored in D1.
+  if (env.CAPSULE_AFTERHOURS_EDITION==='1' ||
+      (env.CAPSULE_AFTERHOURS_EDITION!=='0' && env.CAPSULE_COLLECTOR_EDITION!=='0' && env.CAPSULE_EXPANDED_FAMILIES!=='1')) return afterhoursEdition;
   if (env.CAPSULE_COLLECTOR_EDITION==='1') return collectorEdition;
   return env.CAPSULE_EXPANDED_FAMILIES==='1'?expandedEdition:choiceEdition;
 }
@@ -24,6 +33,8 @@ export const releaseTables = attachOriginalArt(firstTables,firstArt);
 export const expandedReleaseTables = [...releaseTables,...attachOriginalArt(workshopTables,workshopArt)];
 
 export const collectorReleaseTables = attachOriginalArt(collectorTables,collectorArt);
+
+export const afterhoursReleaseTables = attachOriginalArt(afterhoursTables,{...collectorArt,...afterhoursArt});
 
 export function validateTables(families) {
   if (!Array.isArray(families) || !families.length || families.length>16) throw Error('Invalid capsule family tables');
@@ -47,7 +58,8 @@ export function validateTables(families) {
 const frozenEditions = new Map([
   [choiceEdition,JSON.stringify(validateTables(releaseTables))],
   [expandedEdition,JSON.stringify(validateTables(expandedReleaseTables))],
-  [collectorEdition,JSON.stringify(validateTables(collectorReleaseTables))]
+  [collectorEdition,JSON.stringify(validateTables(collectorReleaseTables))],
+  [afterhoursEdition,JSON.stringify(validateTables(afterhoursReleaseTables))]
 ]);
 
 export function modelAt(draw,models) {
@@ -78,7 +90,9 @@ export function weekAt(ms) {
 
 export function ensureEditionStatement(db,editionId,authorizedSQL,...args) {
   // Do not create this edition if a rollout reaches a DB before its policy migration.
-  const migrationGate=editionId===collectorEdition
+  const migrationGate=editionId===afterhoursEdition
+    ? " AND EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='afterhours_first_week_keepsake')"
+    : editionId===collectorEdition
     ? " AND EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='collector_first_week_keepsake')"
     : '';
   return db.prepare(`INSERT INTO capsule_editions(id,families_json)

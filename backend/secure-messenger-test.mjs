@@ -9,6 +9,29 @@ const cases=[];const test=(name,fn)=>cases.push([name,fn]);
 const wait=()=>{let resolve;return {promise:new Promise(r=>{resolve=r;}),resolve:v=>resolve(v)};};
 function event(id,content,{sender='@member:matrix.example',time=100,type='m.room.message',redacted=false}={}){return {getId:()=>id,getSender:()=>sender,getTs:()=>time,isRedacted:()=>redacted,isEncrypted:()=>true,getContent:()=>content,getType:()=>type};}
 
+test('private notes use the original two identities, hide previews and reuse the same encrypted transaction',async()=>{
+ const f=fixture(),routes=[],self='@owner:matrix.example',peer='@member:matrix.example';
+ const app=create({giftRoute:async body=>{routes.push(body);return {self,peer};}},f.deps);
+ try{
+  await app.connect({homeserver:'https://matrix.example',accountId:'app-account',accessToken:'isolated-token',storagePassword:'local vault test passphrase'});
+  f.room.getDMInviter=()=>peer;
+  assert.equal(await app.verifyGiftChat({matrixUserId:'@other:matrix.example'}),false);
+  assert.equal(await app.verifyGiftChat({matrixUserId:peer}),true);
+  const input={recipientId:'recipient',requestId:'request-one',catalogId:'gift-still-awake-pager-clear-circuit',message:'private greeting',phrase:'Good night'};
+  await assert.rejects(app.sendGiftNote({...input,phrase:'a'.repeat(25)}));
+  await app.sendGiftNote(input);await app.sendGiftNote(input);
+  const sent=f.calls.filter(c=>c[0]==='send');
+  assert.equal(sent.length,1);assert.equal(sent[0][4],'gift.note.request-one');
+  assert.ok(!JSON.stringify(routes).includes('private greeting'));
+  f.records.push(event('$gift',sent[0][3],{sender:self}));
+  assert.equal((await app.timeline(f.room.roomId))[0].giftNote.phrase,input.phrase);
+  assert.equal((await app.listRooms())[0].lastMessage.text,'Private gift dedication');
+  assert.ok(!JSON.stringify(await app.listRooms()).includes('Good night'));
+  f.latest.getJoinedRoomMembers=async()=>({joined:{[self]:{},[peer]:{},'@stranger:matrix.example':{}}});
+  await assert.rejects(app.sendGiftNote({...input,requestId:'other'}));
+  assert.equal(f.calls.filter(c=>c[0]==='send').length,1);
+ }finally{await app.disconnect();}
+});
 test('adapter subscribes to actual Crypto API event names when the SDK top-level namespace omits them',async()=>{
  const f=fixture();const sdk={...f.deps.sdk};delete sdk.CryptoEvent;
  const app=create({}, {...f.deps,sdk});

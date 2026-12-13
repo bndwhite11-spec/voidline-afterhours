@@ -3,6 +3,11 @@ VOIDLINE: AFTERHOURS
 APP
 https://voidline-afterhours.pipedcactus1.chatgpt.site/
 
+GIFTS AND CAPSULES
+The v4 capsule pool adds nine families, 27 models and a stamp choice for
+each family. Apply migrations through 0019 before deploying the new Worker.
+See docs/CAPSULES.md for the exact odds, settings and upgrade checks.
+
 WEB RELEASE v1.0.5
 The messenger now loads optional tools when needed, confirms friend requests
 before sending, and preserves the open conversation during profile and search

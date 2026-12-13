@@ -363,6 +363,7 @@ img, svg { max-width: 100%; }
 .vh-verification-emoji { display: flex; gap: 14px; flex-wrap: wrap; }
 .vh-verification-emoji>span { display: flex; flex-direction: column; text-align: center; font-size: calc(1.75rem * var(--vl-text-scale)); }
 .vh-verification-emoji small { color: var(--vh-muted); font-size: calc(0.75rem * var(--vl-text-scale)); }
+.vh-toast:empty { display:none }
 .vh-toast { position: fixed; z-index: 200; bottom: 22px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, calc(100vw - 32px)); padding: 12px 17px; color: var(--vh-text); border: 1px solid var(--vh-control-line); border-radius: 9px; background: var(--vh-raised); box-shadow: 0 8px 28px #0006; font-size: calc(0.8125rem * var(--vl-text-scale)); line-height: 1.5; overflow-wrap: anywhere; }
 .vh-bottom-nav, .vh-mobile-back { display: none; }
 [data-vh-theme-preview].vh-high-contrast, :root.vh-high-contrast { --vh-text: #FFFFFF; --vh-copy: #F1F0EC; --vh-muted: #D4D9DC; --vh-line: #7B8791; --vh-line-soft: #6B7781; --vh-control-line: #A5ABB4; --vh-accent: #DDF7AD; --vh-accent-hover: #E8FFD0; }
@@ -921,3 +922,20 @@ img, svg { max-width: 100%; }
   .vh-format { order:0 }
   .vh-secure-composer .vh-format { order:-1 }
 }
+
+.vh-dedication { white-space:pre-wrap;overflow-wrap:anywhere }
+.vh-dedication summary { padding:10px 0;color:var(--vh-accent);cursor:pointer;min-height:44px }
+.vh-dedication small { display:block; color:var(--vh-muted);font-size:.84em }
+.vh-pager { display:grid;gap:5px;width:fit-content;min-width:min(15ch,100%);max-width:100%;border-radius:10px;
+  background:#d9edac;color:#233314;box-shadow:inset 0 2px 5px #17210e66;
+  border:5px solid #404740;padding:10px 14px;margin:4px 0 12px }
+.vh-pager small { color:#33421d }
+.vh-pager b { font:600 1.1em/1.3 monospace;letter-spacing:.05em;max-width:24ch }
+
+.vh-pager b { white-space:pre-wrap;overflow-wrap:anywhere;text-align:start }
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.vh-reduced-motion) .vh-dedication[open] .vh-pager b {
+    animation:vh-pager-read .85s steps(12,end) both;
+  }
+}
+@keyframes vh-pager-read { from {clip-path:inset(0 100% 0 0)} to {clip-path:inset(0)} }

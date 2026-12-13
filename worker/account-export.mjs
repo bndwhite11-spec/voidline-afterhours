@@ -6,9 +6,9 @@ import {authenticate,validateSessionMutation,authRateLimit,AuthError} from './au
 import {standardAttachmentMetadata} from './attachments.mjs';
 const q=(db,sql,...args)=>db.prepare(sql).bind(...args),need=(ok,status,code,message)=>{if(!ok)throw new AuthError(status,code,message);};
 const SCOPES=Object.freeze([
- {id:'profile',label:'My profile & saved looks',description:'Your profile fields, privacy preferences and privately saved profile looks.'},
+ {id:'profile',label:'My profile & saved looks',description:'Your profile fields, showcase scene and finish, privacy preferences and privately saved profile looks.'},
  {id:'memberships',label:'Community memberships',description:'Communities you currently belong to and your scoped role.'},
- {id:'gifts',label:'Owned gifts & private collections',description:'Your current gift instances, private named collections and nonfinancial provenance references.'},
+ {id:'gifts',label:'Owned gifts & private collections',description:'Your current gifts, showcase placements, private collections, wishlist, family stamp history, targets and earned finishes.'},
  {id:'badges',label:'Earned badges',description:'Your legitimate awards, definitions and current revocation state.'},
  {id:'organization',label:'Organization',description:'Your folders, conversation preferences and accessible bookmark references. No copied message text.'},
  {id:'standard-native',label:'Standard DMs and groups',description:'Currently accessible service-readable native message text, author attribution and attachment metadata.'},
@@ -32,7 +32,7 @@ function dataset(scope,userId){
  const row=(time,kind,id,payload,from,where,args=[])=>({sql:`SELECT ${time} AS key_time,'${kind}' AS key_kind,${id} AS key_id,json_object(${payload}) AS payload ${from} WHERE ${where}`,args});
  if(scope==='profile'){
   const sources=[
-   row('a.created_at','profile','a.id',"'id',a.id,'username',a.username,'displayName',a.display_name,'bio',a.bio,'status',a.status,'avatar',a.avatar,'theme',a.theme,'createdAt',a.created_at,'updatedAt',a.updated_at,'banner',COALESCE(p.banner,'midnight'),'accent',COALESCE(p.accent,'ice'),'nameStyle',COALESCE(p.name_style,'plain'),'profileFrame',COALESCE(p.profile_frame,'none'),'detailsVisibility',COALESCE(p.details_visibility,'shared'),'collectionVisibility',COALESCE(p.collection_visibility,'shared'),'animationEnabled',COALESCE(p.animation_enabled,0),'avatarMediaId',p.avatar_media_id,'bannerMediaId',p.banner_media_id",'FROM live_accounts a LEFT JOIN profile_preferences p ON p.account_id=a.id','a.id=?',[userId]),
+   row('a.created_at','profile','a.id',"'id',a.id,'username',a.username,'displayName',a.display_name,'bio',a.bio,'status',a.status,'avatar',a.avatar,'theme',a.theme,'createdAt',a.created_at,'updatedAt',a.updated_at,'banner',COALESCE(p.banner,'midnight'),'accent',COALESCE(p.accent,'ice'),'nameStyle',COALESCE(p.name_style,'plain'),'profileFrame',COALESCE(p.profile_frame,'none'),'detailsVisibility',COALESCE(p.details_visibility,'shared'),'collectionVisibility',COALESCE(p.collection_visibility,'shared'),'fullInventoryVisibility',COALESCE(p.full_inventory_visibility,'private'),'showcaseScene',COALESCE(p.showcase_scene,'desk'),'showcaseFinish',COALESCE(p.showcase_finish,'graphite'),'receivingScope',CASE WHEN cp.gifts_enabled=0 THEN 'nobody' ELSE COALESCE(cp.receiving_scope,'anyone') END,'wishlistVisibility',COALESCE(cp.wishlist_visibility,'private'),'animationEnabled',COALESCE(p.animation_enabled,0),'avatarMediaId',p.avatar_media_id,'bannerMediaId',p.banner_media_id",'FROM live_accounts a LEFT JOIN profile_preferences p ON p.account_id=a.id LEFT JOIN cosmetic_profiles cp ON cp.account_id=a.id','a.id=?',[userId]),
    row('0','profile-look','l.name',"'name',l.name,'avatar',l.avatar,'banner',l.banner,'accent',l.accent,'nameStyle',l.name_style,'profileFrame',l.profile_frame",'FROM profile_saved_looks l','l.account_id=?',[userId])
   ];return {sql:sources.map(source=>source.sql).join(' UNION ALL '),args:sources.flatMap(source=>source.args)};
  }
@@ -40,6 +40,15 @@ function dataset(scope,userId){
  if(scope==='gifts'){
   const sources=[
    row(acquisitionTime('g'),'gift','g.id',`'id',g.id,'catalogId',g.catalog_id,'originKind',${acquisitionKind('g')},'createdAt',${acquisitionTime('g')},'pendingTransferId',g.pending_transfer_id`,'FROM gift_instances g','g.owner_id=?',[userId]),
+   row('s.slot','gift-showcase','s.instance_id',"'slot',s.slot,'instanceId',s.instance_id,'showSender',s.show_sender,'featured',s.featured",'FROM gift_showcase s JOIN gift_instances g ON g.id=s.instance_id AND g.owner_id=s.account_id','s.account_id=?',[userId]),
+   row('w.key','gift-wish','w.value',"'position',w.key,'kind',substr(w.value,1,instr(w.value,':')-1),'id',substr(w.value,instr(w.value,':')+1)",
+    "FROM cosmetic_profiles p, json_each(CASE WHEN json_valid(p.wishlist_json) THEN p.wishlist_json ELSE '[]' END) w",
+    "p.account_id=? AND w.type='text' AND typeof(w.key)='integer' AND w.key BETWEEN 0 AND 63 AND length(w.value)<=255 AND (w.value GLOB 'family:?*' OR w.value GLOB 'model:?*')",[userId]),
+   // Preserve personal ledger entries after transfers, without disclosing the
+   // instance now owned by another account or the client request ID.
+   row('e.at','family-stamp',"e.source||':'||e.id","'id',e.id,'familyId',e.family_id,'modelId',e.model_id,'source',e.source,'amount',e.amount,'at',e.at",'FROM family_stamp_ledger e','e.account_id=?',[userId]),
+   row('0','family-target','t.family_id',"'familyId',t.family_id,'modelId',t.model_id",'FROM family_stamp_targets t','t.account_id=?',[userId]),
+   row('f.earned_at','family-finish','f.finish_id',"'id',f.finish_id,'earnedAt',f.earned_at",'FROM family_finishes f','f.account_id=?',[userId]),
    row('c.created_at','gift-collection','c.id',"'id',c.id,'name',c.name,'revision',c.revision,'createdAt',c.created_at,'updatedAt',c.updated_at",'FROM gift_collections c','c.owner_id=?',[userId]),
    row('i.added_at','gift-collection-item',"i.collection_id||':'||i.instance_id","'collectionId',i.collection_id,'instanceId',i.instance_id,'position',i.position,'addedAt',i.added_at",'FROM gift_collection_items i JOIN gift_collections c ON c.id=i.collection_id JOIN gift_instances g ON g.id=i.instance_id AND g.owner_id=c.owner_id','c.owner_id=? AND g.owner_id=?',[userId,userId])
   ];return {sql:sources.map(source=>source.sql).join(' UNION ALL '),args:sources.flatMap(source=>source.args)};

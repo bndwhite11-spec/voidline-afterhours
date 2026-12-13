@@ -33,6 +33,23 @@ async function fixture(query='',items){
  function choose(id,value){$(id).value=value;emit(id,id==='ar-search'||id==='ar-frame'?'input':'change');}
  return{w,d,$,rows,model,calls,controllers,emit,open,choose,tick,close:()=>w.close()};
 }
+test('themed links preserve edition labels and reset to the complete public gallery',async()=>{
+ const a=await fixture('?theme=Afterhours+Desk',[
+  {id:'gift-frog',name:'Office Beige',type:'gift',series:'Frogboard',theme:'Afterhours Desk',editionLabel:'Capsule edition'},
+  {id:'gift-pair',name:'Clear Dome',type:'gift',series:'Shared Umbrella',theme:'Quiet Company'}
+ ]);
+ const grid=a.$('ar-grid'),themes=a.$('ar-themes');
+ assert.match(grid.querySelector('[data-art-open="gift-frog"]').textContent,/Capsule edition/);
+ assert(grid.querySelector('[data-art-open="gift-pair"]').hidden);
+ assert.equal(themes.querySelector('[aria-pressed="true"]').dataset.theme,'Afterhours Desk');
+ themes.querySelector('[data-theme="Quiet Company"]').click();
+ assert(!grid.querySelector('[data-art-open="gift-pair"]').hidden);
+ assert(grid.querySelector('[data-art-open="gift-frog"]').hidden);
+ a.$('ar-reset').click();
+ assert.equal(grid.querySelectorAll('[hidden]').length,0);
+ assert.deepEqual(a.calls.loads,[]);a.close();
+});
+
 test('search, type and series reuse the same cards, scope counts and escape text',async()=>{
  const a=await fixture(),grid=a.$('ar-grid'),cards=[...grid.children];assert.equal(cards.length,2);assert(!grid.querySelector('img[onerror]'));assert.match(cards[0].textContent,/<img src=x onerror=bad>/);
  a.choose('ar-search','steel');assert.equal(cards[0].hidden,true);assert.equal(cards[1].hidden,false);assert.match(a.$('ar-count').textContent,/1 of 2 objects · 1 decoration · 0 gifts/);

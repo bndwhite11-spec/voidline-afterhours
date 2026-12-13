@@ -4,6 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const dist=path.join(__dirname,'../dist'), manifest=JSON.parse(fs.readFileSync(path.join(dist,'art/v4/manifest.json'),'utf8'));
 const models=manifest.items.filter(m=>m.assetKind==='layered-svg');
 async function run(){
+ const {objectClip}=await import('../src/art/performance.mjs');
  const dom=new JSDOM('<main id="stage"></main>',{url:'https://voidline.test',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window;
  const calls=[],anim=[];
  Object.defineProperty(w,'crypto',{value:webcrypto});
@@ -11,7 +12,7 @@ async function run(){
  w.matchMedia=()=>({matches:false,addEventListener(){}});
  w.Element.prototype.animate=function(frames,options){
   let complete;const finished=new Promise(r=>{complete=r;});
-  const a={frames,options,finished,complete,pause(){},play(){},cancel(){this.cancelled=true;complete();}};
+  const a={part:this.getAttribute("data-part"),frames,options,finished,complete,pause(){},play(){},cancel(){this.cancelled=true;complete();}};
   anim.push(a);return a;
  };
  w.fetch=async(url,options)=>{
@@ -28,10 +29,16 @@ async function run(){
    assert.equal(stage.querySelector('[role=img]').getAttribute('aria-label'),m.alt);
    const first=anim.length,result=await art.preview(stage,m.id);
    assert.equal(result.played,true,m.id+': '+result.reason);
-   assert.equal(result.duration,m.motion.duration,m.id);
+
    const scene=stage.querySelector('svg.va-scene');
    assert.equal(scene.dataset.artObject,m.id);assert(!scene.hasAttribute('data-motion'));
-   const own=anim.slice(first);assert.equal(own.length,m.motion.layers.length);
+   // Compare actual WAAPI targets with the original and supplementary tracks.
+   const clip=objectClip(m,m.motion,scene.cloneNode(true));
+   assert.equal(result.duration,clip.duration,m.id);
+   const own=anim.slice(first),parts=own.map(a=>a.part);
+   assert.deepEqual(parts,clip.layers.map(l=>l.name),m.id);
+   for(const layer of m.motion.layers)assert(parts.includes(layer.name),m.id+' '+layer.name);
+   for(const a of own)assert(a.frames.every((f,i)=>f.offset>=0&&f.offset<=1&&(!i||a.frames[i-1].offset<=f.offset)),m.id+' '+a.part);
    for(const a of own)a.complete();assert.equal(await result.finished,'complete');assert(own.every(a=>a.cancelled));
    if(m.familyId){const bg=art.backdrop(m.id);assert(bg.includes(m.backdrop.center));assert(bg.includes(m.backdrop.edge));assert(bg.includes(m.backdrop.motifColor));}
    art.stop(stage);

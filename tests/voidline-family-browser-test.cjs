@@ -80,6 +80,48 @@ cases.push(['missing discovery metadata stays unknown rather than claiming zero 
  try{f.w.eval(source('cosmetics.js'));await f.w.VoidCosmetics.collection('gifts');assert.match(f.dialog.textContent,/2 of 12 designs owned/);assert.doesNotMatch(f.d.querySelector('.vc-family-list').textContent,/discovered/);}
  finally{summary=previous;f.end();}
 }]);
+cases.push(['theme, edition, rarity and ownership filters combine and reset on Discover',async()=>{
+ const f=browser();try{
+  f.w.eval(source('cosmetics.js'));await f.w.VoidCosmetics.collection('gifts');
+  await f.click('[data-vc-action="gift-theme"][data-theme="quiet"]');
+  await settle(()=>f.d.querySelector('[data-shelf="quiet"]'));
+  const rows=()=>[...f.d.querySelectorAll('#vc-design-grid [data-design-id]')];
+  assert.equal(rows().length,6);
+  const toggle=f.d.querySelector('[data-vc-action="filters"]');
+  assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  assert.ok(f.d.getElementById(toggle.getAttribute('aria-controls')));
+  await f.click('[data-vc-action="filters"]');
+  assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  const filter=(key,value)=>{
+   const input=f.d.querySelector('[data-vc-extra="'+key+'"]');
+   input.value=value;input.dispatchEvent(new f.w.Event('change',{bubbles:true}));
+  };
+  filter('tier',COSMETICS.find(item=>item.familyId==='shared-umbrella').tier);
+  filter('edition','capsule-only');filter('ownership','undiscovered');
+  assert(rows().length>0&&rows().length<6);
+  assert.equal(toggle.textContent,'Filters (4)');
+  assert.equal(f.d.querySelector('.vc-family-picker').open,false);
+  await f.click('[data-vc-action="filters"]');
+  assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  filter('ownership','owned');assert.equal(rows().length,0);
+  await f.click('[data-vc-action="reset-filters"]');await settle(()=>rows().length>6);
+  assert(!f.requests.some(r=>r.body));
+ }finally{f.end();}
+}]);
+cases.push(['selected comparison plays two variants together or one independently without mutations',async()=>{
+ const f=browser();try{
+  const groups=[];
+  f.w.VoidCollectibleArt.compare=async entries=>{groups.push(entries);return entries.map(()=>({played:true,finished:Promise.resolve()}));};
+  f.w.eval(source('cosmetics.js'));await f.w.VoidCosmetics.collection('gifts');
+  await f.click('[data-vc-action="compare-family"][data-family="Copium Cartridges"]');
+  const boxes=f.d.querySelectorAll('[data-compare-select]');boxes[0].click();boxes[1].click();
+  await f.click('[data-vc-action="compare-chosen"]');
+  assert.equal(f.d.querySelectorAll('.vc-compare-card:not([hidden])').length,2);
+  await f.click('[data-vc-action="compare-play-all"]');assert.equal(groups[0].length,2);
+  await f.click('[data-vc-action="compare-play"]');assert.equal(f.previews.length,1);
+  assert(!f.requests.some(r=>r.body));
+ }finally{f.end();}
+}]);
 function collectorFixture(){
  const f=browser({reduced:true}),frozen=Object.values(collectibleFamilies).slice(0,2).map(family=>({id:family.id,name:family.name,tableVersion:family.id+'.original',models:family.modelIds.slice(0,2).map((id,index)=>({...COSMETICS.find(item=>item.id===id),name:'Original '+index,weight:index?220:9780}))}));
  const original=f.bridge.request;

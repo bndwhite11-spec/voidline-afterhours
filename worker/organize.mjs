@@ -79,7 +79,7 @@ export async function handleOrganizeRequest(request,env){
     (SELECT COUNT(*) FROM live_messages m JOIN live_channels c ON c.id=m.channel_id JOIN live_memberships n ON n.community_id=c.community_id LEFT JOIN live_read_states r ON r.channel_id=c.id AND r.account_id=n.account_id LEFT JOIN organization_targets p ON p.account_id=n.account_id AND p.target_key='channel:'||c.id WHERE n.account_id=? AND m.seq>COALESCE(r.seq,0) AND m.author_id<>n.account_id AND m.deleted_at IS NULL AND COALESCE(p.muted,0)=0) AS community_unread,
     (SELECT COUNT(*) FROM social_requests WHERE recipient_id=? AND state='pending') AS friend_requests,
     (SELECT COUNT(*) FROM cosmetic_gifts WHERE recipient_id=? AND state='pending') AS gift_requests,
-    (SELECT COUNT(*) FROM gift_transfers WHERE recipient_id=? AND state='pending') AS gift_transfers,
+    (SELECT COUNT(*) FROM gift_transfers WHERE recipient_id=? AND state='pending' AND (expires_at IS NULL OR expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))) AS gift_transfers,
     (SELECT COALESCE(MAX(c.updated_at),0) FROM native_conversations c JOIN native_members n ON n.conversation_id=c.id WHERE n.account_id=?) AS native_updated_at,
     (SELECT COALESCE(MAX(ch.seq),0) FROM native_changes ch JOIN native_members n ON n.conversation_id=ch.conversation_id WHERE n.account_id=?) AS native_change_seq,
     (SELECT COUNT(*) FROM native_members WHERE account_id=?) AS native_memberships`,user.id,user.id,user.id,user.id,user.id,user.id,user.id,user.id).first();

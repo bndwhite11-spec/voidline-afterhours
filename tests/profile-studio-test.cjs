@@ -24,6 +24,22 @@ async function fixture(overrides={},options={}){
  return{window,document,dialog,bridge,state,requests,announcements,inspections,looks,uploads,catalog,instances,module,seam,get form(){return document.getElementById('vp-editor');},get preview(){return document.getElementById('vp-live-preview');},get server(){return server;},set server(value){server=clone(value);},get disposed(){return disposed;},setPost(fn){post=fn;},setGet(fn){get=fn;},input(selector,value,type='input'){const field=typeof selector==='string'?document.querySelector(selector):selector;assert.ok(field,'control exists: '+selector);if(field.type==='checkbox')field.checked=value;else field.value=value;field.dispatchEvent(new window.Event(type,{bubbles:true}));return field;},click(selector){const button=typeof selector==='string'?document.querySelector(selector):selector;assert.ok(button,'button exists: '+selector);button.click();return button;},async save(){await seam.save(this.form);await settle();},posts(){return requests.filter(request=>request.route==='/api/profiles/me'&&request.body);},close(){dom.window.close();}};
 }
 
+test('a deliberate dedication copy preserves the existing draft and needs a separate profile save',async()=>{
+ const f=await fixture();
+ try{
+  f.input('[name="bio"]','Existing draft');
+  await f.module.draftGiftQuote('A private line',()=>false);
+  assert.equal(f.form.elements.bio.value,'Existing draft');
+  await f.module.draftGiftQuote('A private line',()=>true);
+  assert.equal(f.form.elements.bio.value,'Existing draft\nA private line');
+  assert.equal(f.posts().length,0);
+  f.input('[name="bio"]','x'.repeat(237));
+  await f.module.draftGiftQuote('Too long',()=>true);
+  assert.equal(f.form.elements.bio.value,'x'.repeat(237));
+  assert.equal(f.posts().length,0);
+ }finally{f.close();}
+});
+
 test('six sections share one persistent form with keyboard tab navigation and unsaved text intact',async()=>{const f=await fixture();try{const form=f.form,input=f.input('[name="bio"]','Keep every unsaved word');input.focus();input.setSelectionRange(3,7);assert.equal(f.form.querySelectorAll('[role="tab"]').length,6);for(const name of ['images','style','decorations','showcase','visibility','identity']){f.click(`[data-vp-action="section"][data-section="${name}"]`);assert.equal(f.form,form);assert.equal(form.elements.namedItem('bio'),input);assert.equal(input.value,'Keep every unsaved word');assert.equal(input.selectionStart,3);assert.equal(f.document.getElementById('vp-section-'+name).hidden,false);}const tab=f.document.getElementById('vp-tab-identity');tab.dispatchEvent(new f.window.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));assert.equal(f.form.dataset.section,'images');assert.equal(f.document.activeElement.id,'vp-tab-images');assert.equal(f.posts().length,0);}finally{f.close();}});
 
 test('visual presets change only the draft and scoped saves include original values and revision',async()=>{const f=await fixture();try{f.click('[data-field="accent"][data-value="jade"]');f.click('[data-field="nameStyle"][data-value="mono"]');f.click('[data-field="profileFrame"][data-value="halo"]');assert.equal(f.state.account.nameStyle,undefined);assert.equal(f.posts().length,0);assert.equal(f.preview.querySelector('.vp-card').dataset.frame,'halo');assert.equal(f.form.querySelector('[data-field="accent"][data-value="jade"]').getAttribute('aria-pressed'),'true');await f.save();const body=f.posts()[0].body;assert.deepEqual(Object.keys(body).sort(),['accent','baseValues','expectedRevision','nameStyle','profileFrame'].sort());assert.equal(body.expectedRevision,1);assert.deepEqual(body.baseValues,{accent:'ice',nameStyle:'plain',profileFrame:'none'});assert.equal(f.state.account.nameStyle,'mono');assert.equal(f.seam.summary().dirty,false);}finally{f.close();}});
@@ -37,6 +53,51 @@ test('unrelated and blocked previews follow the profile access gate without inve
 test('uploaded images remain selected when a saved look changes preset values and styles',async()=>{const id='c'.repeat(64),f=await fixture({avatarMediaId:id,avatarMedia:asset(id)});try{assert.equal(f.looks.length,1);assert.deepEqual(clone(f.looks[0].read()),{accent:'ice',avatar:'moon',banner:'midnight',nameStyle:'plain',profileFrame:'none'});f.looks[0].apply({accent:'gold',avatar:'ghost',banner:'orchid',nameStyle:'serif',profileFrame:'line'});const draft=f.seam.formValue(f.form);assert.equal(draft.avatarMediaId,id);assert.equal(draft.avatar,'ghost');assert.equal(draft.nameStyle,'serif');assert.equal(draft.profileFrame,'line');assert.match(f.preview.innerHTML,new RegExp(id));assert.equal(f.posts().length,0);f.click('[data-field="avatar"][data-value="moon"]');assert.equal(f.seam.formValue(f.form).avatarMediaId,null);assert.equal(f.preview.querySelector('.vp-avatar img'),null);}finally{f.close();}});
 
 test('owned decoration selection is a cosmetic draft until one atomic profile save',async()=>{const f=await fixture();try{assert.equal(f.requests.filter(r=>r.route==='/api/cosmetics/inventory').length,0);f.click('[data-vp-action="section"][data-section="decorations"]');await settle();f.click('[data-vp-action="equip"][data-item="larp"]');assert.equal(f.seam.summary().editor.draft.equippedId,'larp');assert.equal(f.state.account.equippedId,undefined);assert.match(f.preview.querySelector('.vp-equipped').innerHTML,/larp/);assert.equal(f.posts().length,0);await f.save();assert.equal(f.posts()[0].body.equippedId,'larp');assert.equal(f.requests.some(request=>request.route==='/api/cosmetics/equip'),false);assert.doesNotMatch(f.preview.textContent,/Platform owner/);}finally{f.close();}});
+
+test('a scene and earned plate preview together before save without sending ownership or private text',async()=>{
+ const f=await fixture();try{
+  const original=f.bridge.request;
+  f.bridge.request=(route,body)=>route==='/api/capsules/stamps'?Promise.resolve({stamps:{families:[
+   {name:'Example',models:[{id:'gift-unit',name:'Unit',discovered:true}],completion:{id:'example.v1',earned:true,modelIds:['gift-unit']}},
+   {name:'Locked',models:[{id:'second',name:'Other',discovered:false}],completion:{id:'locked.v1',earned:false,modelIds:['second']}}
+  ]}}):original(route,body);
+  f.click('[data-vp-action="section"][data-section="showcase"]');await settle();
+  assert.equal(f.form.querySelector('[value="locked.v1"]'),null);
+  assert.match(f.form.querySelector('[data-ps-rewards]').textContent,/Other Undiscovered/);
+  f.input('[data-ps-setting="scene"]','case','change');
+  f.input('[data-ps-setting="finish"]','example.v1','change');
+  assert.ok(f.preview.querySelector('[data-scene="case"]'));
+  assert.match(f.preview.querySelector('.vp-family-plate').textContent,/Example/);
+  assert.equal(f.posts().length,0);
+  await f.save();
+  const payload=f.posts()[0].body;
+  assert.equal(payload.showcaseScene,'case');assert.equal(payload.showcaseFinish,'example.v1');
+  assert.deepEqual(payload.baseValues,{showcaseScene:'desk',showcaseFinish:'graphite'});
+  assert.equal(Object.hasOwn(payload,'showcaseSlots'),false);
+  const hidden=f.module.profileCard({...f.server,collectionVisible:false,showcase:[{name:'Private',dedication:'private text'}]});
+  assert.doesNotMatch(hidden,/Example|private text|vp-scene-floor/);
+ }finally{f.close();}
+});
+
+test('drop moves the exact featured object and deliberate playback stays in one slot',async()=>{
+ const f=await fixture({showcaseSlots:[{slot:1,instanceId:'instance-rose',showSender:false,featured:true}],showcase:[{slot:1,instance_id:'instance-rose',catalog_id:'gift-rose',name:'Chrome Rose',dedication:'hidden text',featured:true}]});
+ try{
+  f.click('[data-vp-action="section"][data-section="showcase"]');
+  assert.doesNotMatch(f.preview.innerHTML,/hidden text/);
+  const drag=(slot,type)=>f.form.querySelector('[data-ps-drop="'+slot+'"]').dispatchEvent(new f.window.Event(type,{bubbles:true,cancelable:true}));
+  drag(1,'dragstart');drag(3,'dragover');drag(3,'drop');
+  assert.equal(f.seam.formValue(f.form).showcaseSlots[0].slot,3);
+  assert.equal(f.seam.formValue(f.form).showcaseSlots[0].featured,true);
+  const played=[];
+  f.window.VoidlineCapsuleStage={tap:(host,id)=>{played.push({host,id});return {played:true};}};
+  const stage=f.preview.querySelector('[data-vp-action="tap-gift"]');
+  stage.click();await settle();
+  assert.equal(played.length,1);assert.equal(played[0].id,'gift-rose');assert.ok(stage.contains(played[0].host));
+  f.window.VoidTheme.state=()=>({effectiveReducedMotion:true});
+  stage.click();await settle();assert.equal(played.length,1);
+  assert.equal(f.posts().length,0);
+ }finally{f.close();}
+});
 
 test('showcase choosing, ordering, removal and sender disclosure remain draft-only',async()=>{const f=await fixture();try{f.click('[data-vp-action="section"][data-section="showcase"]');f.click('[data-ps-action="choose"][data-slot="1"]');await until(()=>f.document.querySelector('[data-ps-action="pick"][data-instance="instance-rose"]'));f.click('[data-ps-action="pick"][data-instance="instance-rose"]');f.click('[data-ps-action="choose"][data-slot="2"]');await until(()=>f.document.querySelector('[data-ps-action="pick"][data-instance="instance-star"]'));f.click('[data-ps-action="pick"][data-instance="instance-star"]');assert.match(f.preview.innerHTML,/Chrome Rose|Pocket Star/);f.input('[data-ps-sender="1"]',true,'change');assert.match(f.preview.textContent,/From @gift_friend/);f.click('[data-ps-action="move"][data-slot="1"][data-target="2"]');assert.equal(f.seam.formValue(f.form).showcaseSlots[1].instanceId,'instance-rose');f.click('[data-ps-action="remove"][data-slot="1"]');assert.equal(f.seam.formValue(f.form).showcaseSlots.length,1);assert.equal(f.posts().length,0);assert.equal(f.requests.some(request=>request.body),false);await f.save();assert.deepEqual(f.posts()[0].body.showcaseSlots,[{slot:2,instanceId:'instance-rose',showSender:true}]);assert.equal(f.requests.some(request=>/claim|transfer|\/showcase$/.test(request.route)),false);}finally{f.close();}});
 

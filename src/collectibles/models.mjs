@@ -1,3 +1,4 @@
+import {editionFourFamilies} from './edition-four-families.mjs';
 import {editionThreeFamilies} from './edition-three-families.mjs';
 import {workshopFamilies} from './workshop-families.mjs';
 // Stable identity and collector copy. Art modules supply geometry, never odds.
@@ -64,7 +65,8 @@ const familyDefinitions = [
   { id: 'chudjak-plush', name: 'Chudjak Plush', entries: plush, tableRevision: 2 },
   { id: 'pepe-keycap', name: 'Pepe Keycap', entries: keycaps, tableRevision: 2 },
   ...workshopFamilies.map(family=>({...family,tableRevision:2})),
-  ...editionThreeFamilies
+  ...editionThreeFamilies,
+  ...editionFourFamilies
 ];
 
 export const collectibleFamilies = Object.freeze(Object.fromEntries(familyDefinitions.map(({ id, name, entries, tableRevision = 1 }) =>

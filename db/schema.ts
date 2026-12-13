@@ -200,11 +200,15 @@ export const cosmeticOwnership = sqliteTable("cosmetic_ownership", {
   claimedAt: integer("claimed_at").notNull(),
 }, t => [primaryKey({columns:[t.accountId,t.cosmeticId]})]);
 export const cosmeticProfiles = sqliteTable("cosmetic_profiles", {
+  receivingScope: text("receiving_scope").notNull().default("anyone"),
+  wishlistVisibility: text("wishlist_visibility").notNull().default("private"),
+  wishlistJson: text("wishlist_json").notNull().default("[]"),
   accountId: text("account_id").primaryKey().references(() => liveAccounts.id),
   equippedId: text("equipped_id"),
   giftsEnabled: integer("gifts_enabled").notNull().default(1),
 });
 export const cosmeticGifts = sqliteTable("cosmetic_gifts", {
+  wrapping: text("wrapping").notNull().default("plain"),
   id: text("id").primaryKey(),
   senderId: text("sender_id").notNull().references(() => liveAccounts.id),
   recipientId: text("recipient_id").notNull().references(() => liveAccounts.id),
@@ -294,6 +298,8 @@ export const giftInstances = sqliteTable("gift_instances", {
   capsuleId:text("capsule_id").unique("gift_instance_capsule_unique").references(()=>collectibleCapsules.id),
 },t=>[index("gift_instances_owner").on(t.ownerId,t.createdAt),index("gift_instances_models").on(t.ownerId,t.catalogId,t.acquiredAt,t.id)]);
 export const giftTransfers = sqliteTable("gift_transfers", {
+  wrapping: text("wrapping").notNull().default("plain"),
+  expiresAt: integer("expires_at"),
  id:text("id").primaryKey(),instanceId:text("instance_id").notNull().references(()=>giftInstances.id),senderId:text("sender_id").notNull().references(()=>liveAccounts.id),recipientId:text("recipient_id").notNull().references(()=>liveAccounts.id),clientId:text("client_id").notNull(),state:text("state").notNull().default("pending"),createdAt:integer("created_at").notNull(),handledAt:integer("handled_at"),
   ownershipRevision:integer("ownership_revision").notNull().default(0), modelSnapshot:text("model_snapshot"),
 },t=>[unique("gift_transfers_client_unique").on(t.senderId,t.clientId),index("gift_transfers_recipient").on(t.recipientId,t.state),index("gift_transfers_sender").on(t.senderId,t.createdAt),index("gift_transfer_acquisition").on(t.instanceId,t.recipientId,t.state,t.handledAt)]);
@@ -302,6 +308,8 @@ export const giftShowcase = sqliteTable("gift_showcase", {
   featured:integer("featured").notNull().default(0),
 },t=>[primaryKey({columns:[t.accountId,t.slot]}),unique("gift_showcase_instance_unique").on(t.accountId,t.instanceId)]);
 export const profilePreferences = sqliteTable("profile_preferences", {
+  showcaseScene: text("showcase_scene").notNull().default("desk"),
+  showcaseFinish: text("showcase_finish").notNull().default("graphite"),
  accountId:text("account_id").primaryKey().references(()=>liveAccounts.id),avatarMediaId:text("avatar_media_id").references(()=>mediaAssets.id,{onDelete:"set null"}),bannerMediaId:text("banner_media_id").references(()=>mediaAssets.id,{onDelete:"set null"}),banner:text("banner").notNull().default("midnight"),accent:text("accent").notNull().default("ice"),nameStyle:text("name_style").notNull().default("plain"),profileFrame:text("profile_frame").notNull().default("none"),detailsVisibility:text("details_visibility").notNull().default("shared"),collectionVisibility:text("collection_visibility").notNull().default("shared"),animationEnabled:integer("animation_enabled").notNull().default(0),badgeOrder:text("badge_order").notNull().default("[]"),updatedAt:integer("updated_at").notNull().default(0),
   fullInventoryVisibility:text("full_inventory_visibility").notNull().default("private"),
 });
@@ -432,3 +440,33 @@ export const authLoginCodes = sqliteTable("auth_login_codes", {
  expiresAt:integer("expires_at").notNull(),
  attempts:integer("attempts").notNull().default(0),
 },t=>[index("auth_login_codes_expiry").on(t.expiresAt),index("auth_login_codes_account").on(t.accountId),unique("auth_login_codes_browser").on(t.browserHash)]);
+
+// A credit is the original immutable opening. Only the outflow needs a new
+// receipt; balances and discovery sets are projected from committed history.
+export const familyStampChoices = sqliteTable("family_stamp_choices", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull().references(()=>liveAccounts.id),
+  clientId: text("client_id").notNull(),
+  familyId: text("family_id").notNull(),
+  modelId: text("model_id").notNull(),
+  version: text("version").notNull(),
+  cost: integer("cost").notNull(),
+  reviewedBalance: integer("reviewed_balance").notNull(),
+  instanceId: text("instance_id").notNull(),
+  chosenAt: integer("chosen_at").notNull(),
+},t=>[uniqueIndex("family_choice_request").on(t.accountId,t.clientId),uniqueIndex("family_choice_instance").on(t.instanceId)]);
+export const familyStampTargets = sqliteTable("family_stamp_targets", {
+  accountId: text("account_id").notNull().references(()=>liveAccounts.id),
+  familyId: text("family_id").notNull(),
+  modelId: text("model_id").notNull(),
+},t=>[primaryKey({columns:[t.accountId,t.familyId]})]);
+export const familyStampSummary = sqliteTable("family_stamp_summary", {
+  accountId: text("account_id").notNull().references(()=>liveAccounts.id),
+  familyId: text("family_id").notNull(),
+  credits: integer("credits").notNull(),
+},t=>[primaryKey({columns:[t.accountId,t.familyId]})]);
+export const familyFinishes = sqliteTable("family_finishes", {
+  accountId: text("account_id").notNull().references(()=>liveAccounts.id),
+  finishId: text("finish_id").notNull(),
+  earnedAt: integer("earned_at").notNull(),
+},t=>[primaryKey({columns:[t.accountId,t.finishId]})]);

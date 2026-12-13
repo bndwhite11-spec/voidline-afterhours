@@ -3,10 +3,11 @@ import {authenticate,validateSessionMutation,authRateLimit,AuthError} from './au
 import {BADGE_DEFINITIONS,COSMETICS,relationship,mayView,earnedBadges,effectiveCatalog} from './cosmetics.mjs';
 import {collectibleDisplay} from '../src/collectibles/presentation.mjs';
 import {profileMedia} from './media.mjs';
+import {earnedFinishes} from './stamps.mjs';
 const q=(db,sql,...values)=>db.prepare(sql).bind(...values);
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 const need=(value,status,code,message)=>{if(!value)throw new AuthError(status,code,message);};
-export const PROFILE_OPTIONS=Object.freeze({banners:['midnight','blueprint','eclipse','noise','orchid'],accents:['ice','lilac','jade','oxide','gold'],avatars:['moon','orbit','spark','leaf','ghost'],visibilities:['public','shared','friends','private'],nameStyles:['plain','serif','mono'],profileFrames:['none','line','halo']});
+export const PROFILE_OPTIONS=Object.freeze({banners:['midnight','blueprint','eclipse','noise','orchid'],accents:['ice','lilac','jade','oxide','gold'],avatars:['moon','orbit','spark','leaf','ghost'],visibilities:['public','shared','friends','private'],nameStyles:['plain','serif','mono'],profileFrames:['none','line','halo'],showcaseScenes:['desk','bookshelf','case'],showcaseFinishes:['graphite','walnut','porcelain']});
 export function normalizeProfileAccent(value){
  if(PROFILE_OPTIONS.accents.includes(value))return value;
  if(typeof value==='string'&&value.length===7&&/^#[0-9a-f]{6}$/i.test(value))return value.toLowerCase();
@@ -22,7 +23,7 @@ async function bodyJSON(request){
 }
 const bounded=(value,maximum,label)=>{need(typeof value==='string'&&value.length<=maximum&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value),400,'invalid_profile',`${label} must contain at most ${maximum} characters.`);return value.trim();};
 const choice=(value,options,fallback)=>{const selected=value??fallback;need(options.includes(selected),400,'invalid_profile','Choose one of the available profile settings.');return selected;};
-function prefs(row){return {banner:row?.banner||'midnight',accent:row?.accent||'ice',detailsVisibility:row?.details_visibility||'shared',collectionVisibility:row?.collection_visibility||'shared',fullInventoryVisibility:row?.full_inventory_visibility||'private',animationEnabled:!!row?.animation_enabled,badgeOrder:JSON.parse(row?.badge_order||'[]'),avatarMediaId:row?.avatar_media_id||null,bannerMediaId:row?.banner_media_id||null,nameStyle:row?.name_style||'plain',profileFrame:row?.profile_frame||'none'};}
+function prefs(row){return {banner:row?.banner||'midnight',accent:row?.accent||'ice',detailsVisibility:row?.details_visibility||'shared',collectionVisibility:row?.collection_visibility||'shared',fullInventoryVisibility:row?.full_inventory_visibility||'private',animationEnabled:!!row?.animation_enabled,badgeOrder:JSON.parse(row?.badge_order||'[]'),avatarMediaId:row?.avatar_media_id||null,bannerMediaId:row?.banner_media_id||null,nameStyle:row?.name_style||'plain',profileFrame:row?.profile_frame||'none',showcaseScene:row?.showcase_scene||'desk',showcaseFinish:row?.showcase_finish||'graphite'};}
 /** Run before the account/prefs update in the same batch. Compare committed author
  * fields, rather than an earlier request snapshot. CROSS JOIN keeps the one-row
  * account/prefs check outside history traversal when no author field changed.
@@ -59,7 +60,7 @@ export function profileNativeAuthorChanges(db,user,now,patch,guard){
   user.id,now,user.id,...values,...guard.args);
 }
 const accountFields={displayName:'display_name',bio:'bio',status:'status',avatar:'avatar'};
-const preferenceFields={banner:'banner',accent:'accent',detailsVisibility:'details_visibility',collectionVisibility:'collection_visibility',animationEnabled:'animation_enabled',badgeOrder:'badge_order',avatarMediaId:'avatar_media_id',bannerMediaId:'banner_media_id',nameStyle:'name_style',profileFrame:'profile_frame'};
+const preferenceFields={banner:'banner',accent:'accent',detailsVisibility:'details_visibility',collectionVisibility:'collection_visibility',animationEnabled:'animation_enabled',badgeOrder:'badge_order',avatarMediaId:'avatar_media_id',bannerMediaId:'banner_media_id',nameStyle:'name_style',profileFrame:'profile_frame',showcaseScene:'showcase_scene',showcaseFinish:'showcase_finish'};
 const editableFields=[...Object.keys(accountFields),...Object.keys(preferenceFields),'equippedId','showcaseSlots'];
 const slotsJSON=slots=>JSON.stringify(slots.map(s=>[s.slot,s.instanceId,s.showSender?1:0,s.featured?1:0]));
 const showcaseSQL="COALESCE((SELECT json_group_array(json_array(slot,instance_id,show_sender,featured)) FROM(SELECT slot,instance_id,show_sender,featured FROM gift_showcase WHERE account_id=? ORDER BY slot)),'[]')";
@@ -72,8 +73,12 @@ function normalized(key,value){
  if(key==='displayName'){const name=bounded(value,32,'Display name');need(name.length>=2,400,'invalid_profile','Use a display name of 2–32 characters.');return name;}
  if(key==='bio'||key==='status')return bounded(value,key==='bio'?240:80,key==='bio'?'Bio':'Status');
  if(key==='accent'){const accent=normalizeProfileAccent(value);need(accent,400,'invalid_profile','Choose a preset or a six-digit hex color.');return accent;}
- const options={avatar:'avatars',banner:'banners',detailsVisibility:'visibilities',collectionVisibility:'visibilities',nameStyle:'nameStyles',profileFrame:'profileFrames'};
+ const options={avatar:'avatars',banner:'banners',detailsVisibility:'visibilities',collectionVisibility:'visibilities',nameStyle:'nameStyles',profileFrame:'profileFrames',showcaseScene:'showcaseScenes'};
  if(options[key])return choice(value,PROFILE_OPTIONS[options[key]],undefined);
+ if(key==='showcaseFinish'){
+  need(typeof value==='string'&&(PROFILE_OPTIONS.showcaseFinishes.includes(value)||/^[a-z0-9][a-z0-9-]{0,79}\.v[1-9][0-9]{0,4}$/.test(value)),400,'invalid_profile','Choose an available showcase finish.');
+  return value;
+ }
  if(key==='animationEnabled'){need(typeof value==='boolean',400,'invalid_profile','Choose whether profile animation is enabled.');return value;}
  if(key==='avatarMediaId'||key==='bannerMediaId'){need(value===null||typeof value==='string'&&/^[a-f0-9]{64}$/.test(value),400,'invalid_media','Choose an uploaded profile image or reset it.');return value;}
  if(key==='badgeOrder'){need(Array.isArray(value)&&value.length<=3&&new Set(value).size===value.length&&value.every(id=>typeof id==='string'&&id.length<=128),400,'invalid_badge_order','Choose up to three distinct earned badges.');return value;}
@@ -87,13 +92,14 @@ function normalized(key,value){
 const storedValue=(key,value)=>key==='badgeOrder'?JSON.stringify(value):key==='showcaseSlots'?slotsJSON(value):key==='animationEnabled'?(value?1:0):value;
 function fieldExpression(key,id){
  if(accountFields[key])return {sql:`(SELECT ${accountFields[key]} FROM live_accounts WHERE id=?)`,args:[id]};
- if(preferenceFields[key]){const defaults={banner:'midnight',accent:'ice',detailsVisibility:'shared',collectionVisibility:'shared',animationEnabled:0,badgeOrder:'[]',avatarMediaId:null,bannerMediaId:null,nameStyle:'plain',profileFrame:'none'},column=preferenceFields[key],sql=`(SELECT ${column} FROM profile_preferences WHERE account_id=?)`;return {sql:key==='badgeOrder'?`json(COALESCE(${sql},'[]'))`:`COALESCE(${sql},?)`,args:key==='badgeOrder'?[id]:[id,defaults[key]]};}
+ if(preferenceFields[key]){const defaults={banner:'midnight',accent:'ice',detailsVisibility:'shared',collectionVisibility:'shared',animationEnabled:0,badgeOrder:'[]',avatarMediaId:null,bannerMediaId:null,nameStyle:'plain',profileFrame:'none',showcaseScene:'desk',showcaseFinish:'graphite'},column=preferenceFields[key],sql=`(SELECT ${column} FROM profile_preferences WHERE account_id=?)`;return {sql:key==='badgeOrder'?`json(COALESCE(${sql},'[]'))`:`COALESCE(${sql},?)`,args:key==='badgeOrder'?[id]:[id,defaults[key]]};}
  if(key==='equippedId')return {sql:'(SELECT equipped_id FROM cosmetic_profiles WHERE account_id=?)',args:[id]};
  return {sql:showcaseSQL,args:[id]};
 }
 function sameField(key,left,right){return JSON.stringify(storedValue(key,left))===JSON.stringify(storedValue(key,right));}
 async function finalProfileScope(db,viewer,id,sessionId){
- return q(db,`SELECT target.account_status AS target_status,reader.account_status AS reader_status,COALESCE(p.details_visibility,'shared') AS details_visibility,COALESCE(p.collection_visibility,'shared') AS collection_visibility,COALESCE(p.full_inventory_visibility,'private') AS full_inventory_visibility,
+ return q(db,`SELECT target.account_status AS target_status,reader.account_status AS reader_status,
+  COALESCE((SELECT revision FROM profile_save_state WHERE account_id=target.id),0) AS revision,COALESCE(p.details_visibility,'shared') AS details_visibility,COALESCE(p.collection_visibility,'shared') AS collection_visibility,COALESCE(p.full_inventory_visibility,'private') AS full_inventory_visibility,
   EXISTS(SELECT 1 FROM social_blocks b WHERE(b.blocker_id=? AND b.blocked_id=?)OR(b.blocker_id=? AND b.blocked_id=?)) AS blocked,
   EXISTS(SELECT 1 FROM social_requests f WHERE f.state='accepted' AND((f.sender_id=? AND f.recipient_id=?)OR(f.sender_id=? AND f.recipient_id=?))) AS friends,
   EXISTS(SELECT 1 FROM live_memberships mine JOIN live_memberships theirs ON theirs.community_id=mine.community_id WHERE mine.account_id=? AND theirs.account_id=?) AS shared,
@@ -101,8 +107,7 @@ async function finalProfileScope(db,viewer,id,sessionId){
   FROM live_accounts target CROSS JOIN live_accounts reader LEFT JOIN profile_preferences p ON p.account_id=target.id WHERE target.id=? AND reader.id=?`,viewer,id,id,viewer,viewer,id,id,viewer,viewer,id,...(sessionId?[sessionId,viewer]:[]),id,viewer).first();
 }
 export async function readProfile(db,viewer,id,attempt=0,sessionId=null){
- const before=viewer===id?(await q(db,'SELECT revision FROM profile_save_state WHERE account_id=?',id).first())?.revision||0:null;
- const target=await q(db,"SELECT id,username,display_name,bio,status,avatar,theme,created_at,account_status FROM live_accounts WHERE id=? AND username IS NOT NULL AND account_status='active'",id).first();need(target,404,'profile_unavailable','This profile is unavailable.');
+ const target=await q(db,"SELECT id,username,display_name,bio,status,avatar,theme,created_at,account_status,COALESCE((SELECT revision FROM profile_save_state WHERE account_id=live_accounts.id),0) AS revision FROM live_accounts WHERE id=? AND username IS NOT NULL AND account_status='active'",id).first();need(target,404,'profile_unavailable','This profile is unavailable.');
  const relation=await relationship(db,viewer,id);need(!relation.blocked,403,'profile_unavailable','This profile is unavailable.');
  const settings=prefs(await q(db,'SELECT * FROM profile_preferences WHERE account_id=?',id).first());
  need(relation.own||relation.friends||relation.shared||settings.detailsVisibility==='public',403,'profile_unavailable','This profile is unavailable.');
@@ -115,22 +120,24 @@ export async function readProfile(db,viewer,id,attempt=0,sessionId=null){
  const profile={id:target.id,username:target.username,displayName:target.display_name,avatar:target.avatar,avatarMedia:settings.avatarMediaId?await profileMedia(db,settings.avatarMediaId,'avatar'):null,theme:target.theme,createdAt:target.created_at,detailsVisible,collectionVisible,fullInventoryVisible,equippedId:cosmetic?.equipped_id||null,role:owner?.account_id===id?'platform-owner':null,earnedBadges:detailsVisible?visibleAwards:[]};
  if(detailsVisible)Object.assign(profile,{bio:target.bio,status:target.status,banner:settings.banner,bannerMedia:settings.bannerMediaId?await profileMedia(db,settings.bannerMediaId,'banner'):null,accent:settings.accent,animationEnabled:settings.animationEnabled,nameStyle:settings.nameStyle,profileFrame:settings.profileFrame});
  if(collectionVisible){
+  profile.showcaseScene=settings.showcaseScene;
+  profile.showcaseFinish=settings.showcaseFinish;
   const catalog=new Map((await effectiveCatalog(db)).map(item=>[item.id,item]));
-  profile.showcase=(await q(db,`SELECT s.slot,s.instance_id,s.show_sender,s.featured,i.catalog_id,CASE WHEN s.show_sender=1 OR ?=1 THEN a.display_name ELSE NULL END AS sender_name,CASE WHEN s.show_sender=1 OR ?=1 THEN a.username ELSE NULL END AS sender_username
+  profile.showcase=(await q(db,`SELECT s.slot,s.instance_id,s.show_sender,s.featured,i.catalog_id,i.origin_kind,i.pending_transfer_id,CASE WHEN s.show_sender=1 OR ?=1 THEN a.display_name ELSE NULL END AS sender_name,CASE WHEN s.show_sender=1 OR ?=1 THEN a.username ELSE NULL END AS sender_username
   FROM gift_showcase s JOIN gift_instances i ON i.id=s.instance_id AND i.owner_id=s.account_id LEFT JOIN gift_transfers tx ON tx.id=(SELECT h.id FROM gift_transfers h WHERE h.instance_id=i.id AND h.state='accepted' AND h.recipient_id=i.owner_id ORDER BY h.handled_at DESC,h.rowid DESC LIMIT 1) LEFT JOIN cosmetic_gifts g ON tx.id IS NULL AND i.ownership_revision=0 AND g.id=i.origin_gift_id AND g.recipient_id=i.owner_id LEFT JOIN live_accounts a ON a.id=COALESCE(tx.sender_id,g.sender_id) AND a.account_status='active' AND NOT EXISTS(SELECT 1 FROM social_blocks b WHERE(b.blocker_id=a.id AND b.blocked_id IN(?,?)) OR(b.blocked_id=a.id AND b.blocker_id IN(?,?))) WHERE s.account_id=? ORDER BY s.slot LIMIT 3`,relation.own?1:0,relation.own?1:0,viewer,id,viewer,id,id).all()).results.map(item=>{
     const design=catalog.get(item.catalog_id),name=design?.name||'Unavailable collectible';
     if(!relation.own&&design?.acquisitionPolicy==='capsule-only')return {slot:item.slot,catalog_id:item.catalog_id,featured:!!item.featured,name,model:collectibleDisplay(item.catalog_id,design)};
-    const {instance_id,...display}=item;
-    return {...display,featured:!!item.featured,name,model:collectibleDisplay(item.catalog_id,design),...(relation.own?{instance_id,senderDisclosureAvailable:!!item.sender_username}:{})};
+    const {instance_id,pending_transfer_id,origin_kind,...display}=item;
+    return {...display,featured:!!item.featured,name,model:collectibleDisplay(item.catalog_id,design),...(relation.own?{instance_id,pending_transfer_id,origin_kind,senderDisclosureAvailable:!!item.sender_username}:{})};
    });
  }
- if(relation.own){const state=await editableState(db,id);if(state.revision!==before){need(attempt<2,409,'profile_changed','The saved profile changed while loading. Try again.');return readProfile(db,viewer,id,attempt+1,sessionId);}Object.assign(profile,{...settings,earnedBadges:awards,revision:state.revision,showcaseSlots:state.showcaseSlots});}
+ if(relation.own){const state=await editableState(db,id);if(state.revision!==target.revision){need(attempt<2,409,'profile_changed','The saved profile changed while loading. Try again.');return readProfile(db,viewer,id,attempt+1,sessionId);}Object.assign(profile,{...settings,earnedBadges:awards,revision:state.revision,showcaseSlots:state.showcaseSlots});}
  const scope=await finalProfileScope(db,viewer,id,sessionId);
  need(scope?.reader_status==='active'&&scope.session_active,401,'sign_in_required','Your account session changed. Sign in again.');
  need(scope.target_status==='active',404,'profile_unavailable','This profile is unavailable.');
  const current={own:viewer===id,friends:!!scope.friends,shared:!!scope.shared,blocked:!!scope.blocked};
  need(!current.blocked&&(current.own||current.friends||current.shared||scope.details_visibility==='public'),403,'profile_unavailable','This profile is unavailable.');
- if(mayView(scope.details_visibility,current)!==detailsVisible||mayView(scope.collection_visibility,current)!==collectionVisible||mayView(scope.full_inventory_visibility,current)!==fullInventoryVisible){need(attempt<2,409,'profile_changed','Profile visibility changed while loading. Try again.');return readProfile(db,viewer,id,attempt+1,sessionId);}
+ if(scope.revision!==target.revision||mayView(scope.details_visibility,current)!==detailsVisible||mayView(scope.collection_visibility,current)!==collectionVisible||mayView(scope.full_inventory_visibility,current)!==fullInventoryVisible){need(attempt<2,409,'profile_changed','This profile changed while loading. Try again.');return readProfile(db,viewer,id,attempt+1,sessionId);}
  return profile;
 }
 export async function handleProfilesRequest(request,env){
@@ -143,6 +150,9 @@ export async function handleProfilesRequest(request,env){
   const body=await bodyJSON(request);await validateSessionMutation(request,user,body);await authRateLimit(request,db,'profile',30,Date.now(),user.id);
   need(!['role','owner','platformOwner','awards','giftInstances'].some(key=>key in body),400,'invalid_profile','Profile settings cannot assign roles, badges or gifts.');
   const patch=Object.fromEntries(editableFields.filter(key=>Object.hasOwn(body,key)).map(key=>[key,normalized(key,body[key])])),keys=Object.keys(patch),now=Date.now();
+  if(patch.showcaseFinish&&!PROFILE_OPTIONS.showcaseFinishes.includes(patch.showcaseFinish)){
+   need((await earnedFinishes(db,user.id)).includes(patch.showcaseFinish),403,'finish_not_earned','Discover all required models to unlock this family finish.');
+  }
   const hasRevision=body.expectedRevision!==undefined;
   need(!hasRevision||Number.isSafeInteger(body.expectedRevision)&&body.expectedRevision>=0,400,'invalid_revision','Use the profile revision returned by the server.');
   const hasBase=body.baseValues!==undefined;

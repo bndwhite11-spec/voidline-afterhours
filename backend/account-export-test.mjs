@@ -69,4 +69,43 @@ test('export pages recheck transferred gift and collection ownership and delete 
  let removed=false;f.db.beforeRead=sql=>{if(!removed&&sql.includes('WHERE key_id IN')){removed=true;f.sqlite.prepare("DELETE FROM gift_collections WHERE id='collection-alice-1'").run();}};const changed=await f.ok('alice',{scope:'gifts'});assert.equal(removed,true);assert.equal(changed.records.some(r=>r.id==='collection-alice-1'||r.collectionId==='collection-alice-1'),false);
  f.db.beforeRead=null;let deletedLook=false;f.db.beforeRead=sql=>{if(!deletedLook&&sql.includes('WHERE key_id IN')){deletedLook=true;f.sqlite.prepare("DELETE FROM profile_saved_looks WHERE account_id='alice' AND name='Night mode'").run();}};const profile=await f.ok('alice',{scope:'profile'});assert.equal(deletedLook,true);assert.equal(profile.records.some(r=>r.name==='Night mode'),false);
  }finally{f.sqlite.close();}});
+test('export scopes distinguish current showcase placements, scene preferences, ordered private wishes and family goals',async()=>{const f=await fixture();try{
+ privateCollectionFixture(f);
+ f.sqlite.exec(`UPDATE profile_preferences SET showcase_scene='bookshelf',showcase_finish='walnut',full_inventory_visibility='friends' WHERE account_id='alice';
+  INSERT INTO gift_showcase(account_id,slot,instance_id,featured) VALUES ('alice',2,'gift-alice-2',1),('stranger',1,'gift-stranger-1',0);
+  INSERT INTO cosmetic_profiles(account_id,wishlist_json,wishlist_visibility,receiving_scope) VALUES
+   ('alice','["model:gift-pepe-night-shift","family:frogboard",{"other":"INTERNAL_NESTED"}]','private','friends'),
+   ('bob','["family:pepe-keycap"]','shared','anyone');
+  INSERT INTO family_stamp_targets(account_id,family_id,model_id) VALUES
+   ('alice','pepe-keycap','gift-pepe-night-shift'),('bob','frogboard','gift-frogboard-matcha-ceramic');`);
+ const profile=(await allPages(f,'profile')).find(r=>r.type==='profile');
+ assert.equal(profile.showcaseScene,'bookshelf');assert.equal(profile.showcaseFinish,'walnut');
+ assert.equal(profile.fullInventoryVisibility,'friends');assert.equal(profile.wishlistVisibility,'private');assert.equal(profile.receivingScope,'friends');
+ const records=await allPages(f,'gifts');
+ assert.deepEqual(records.filter(r=>r.type==='gift-showcase'),[{type:'gift-showcase',slot:2,instanceId:'gift-alice-2',showSender:0,featured:1}]);
+ assert.deepEqual(records.filter(r=>r.type==='gift-wish'),[{type:'gift-wish',position:0,kind:'model',id:'gift-pepe-night-shift'},{type:'gift-wish',position:1,kind:'family',id:'frogboard'}]);
+ assert.deepEqual(records.filter(r=>r.type==='family-target'),[{type:'family-target',familyId:'pepe-keycap',modelId:'gift-pepe-night-shift'}]);
+ assert.doesNotMatch(JSON.stringify(records),/INTERNAL_|gift-stranger-1|gift-frogboard-matcha-ceramic/);
+ f.db.beforeRead=sql=>{if(sql.includes('WHERE key_id IN')){
+   f.sqlite.exec("UPDATE gift_instances SET owner_id='bob' WHERE id='gift-alice-2'; UPDATE cosmetic_profiles SET wishlist_json='[]' WHERE account_id='alice';");
+ }};
+ const changed=await f.ok('alice',{scope:'gifts'});
+ assert(!changed.records.some(r=>['gift-showcase','gift-wish'].includes(r.type)));
+}finally{f.sqlite.close();}});
+test('stamp export preserves credits, debits and the earned finish after transfer without exposing another owner or request metadata',async()=>{const f=await fixture();try{
+ f.sqlite.exec("INSERT INTO capsule_editions(id,families_json) VALUES('export-edition','[]');");
+ for(const [index,owner,model] of [[1,'alice','gift-frogboard-matcha-ceramic'],[2,'alice','gift-frogboard-smoke-circuit'],[3,'bob','gift-frogboard-office-beige']]){
+  const capsule=uuid();
+  f.sqlite.prepare("INSERT INTO collectible_capsules(id,account_id,source,period,edition_id,earned_at) VALUES(?,?,'weekly',?,'export-edition',?)").run(capsule,owner,'week'+index,f.time);
+  f.sqlite.prepare(`INSERT INTO capsule_openings(id,capsule_id,instance_id,family_id,model_id,table_version,snapshot,weight,total_weight,discovery,opened_at)
+   VALUES(?,?,?,'frogboard',?,'fixture','{"private":"INTERNAL_SNAPSHOT"}',1,10000,'first',?)`).run('opening-'+index,capsule,'copy-'+index,model,f.time);
+ }
+ f.sqlite.prepare(`INSERT INTO family_stamp_choices(id,account_id,client_id,family_id,model_id,version,cost,reviewed_balance,instance_id,chosen_at)
+  VALUES('choice-1','alice','INTERNAL_CLIENT','frogboard','gift-frogboard-office-beige','choice.1',2,2,'choice-copy',?)`).run(f.time+1);
+ f.sqlite.exec("UPDATE gift_instances SET owner_id='bob' WHERE id='copy-1';");
+ const records=await allPages(f,'gifts'),ledger=records.filter(r=>r.type==='family-stamp');
+ assert.deepEqual(ledger.map(r=>[r.id,r.source,r.amount]),[['opening-1','opening',1],['opening-2','opening',1],['choice-1','choice',-2]]);
+ assert.deepEqual(records.filter(r=>r.type==='family-finish'),[{type:'family-finish',id:'frogboard.v1',earnedAt:f.time+1}]);
+ assert.doesNotMatch(JSON.stringify(records),/INTERNAL_|copy-1|copy-3|opening-3|bob/);
+}finally{f.sqlite.close();}});
 let failed=0;for(const[name,run]of cases){try{await run();console.log('PASS '+name);}catch(error){failed++;console.error('FAIL '+name+'\n'+error.stack);}}console.log(`${cases.length-failed}/${cases.length} account-export checks passed. Actual migrated SQLite and authenticated handlers; not browser download, hosted backup or encrypted history recovery.`);process.exitCode=failed?1:0;

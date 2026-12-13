@@ -23,7 +23,7 @@ export function privateInstance(row,designs){
 
 export async function inventorySummary(db,userId){
  const [counts,discovery]=await Promise.all([
-  q(db,`SELECT catalog_id,COUNT(*) AS copies,MIN(${periodTime}) AS first_owned_at,SUM(arrival_acknowledged_at IS NULL) AS unseen FROM gift_instances i WHERE owner_id=? GROUP BY catalog_id`,userId).all(),
+  q(db,`SELECT catalog_id,COUNT(*) AS copies,MIN(${periodTime}) AS first_owned_at,MAX(${periodTime}) AS latest_at,SUM(arrival_acknowledged_at IS NULL) AS unseen FROM gift_instances i WHERE owner_id=? GROUP BY catalog_id`,userId).all(),
   q(db,'SELECT model_id FROM collectible_discovery_history WHERE account_id=? ORDER BY model_id',userId).all()
  ]);
  const discoveredModelIds=discovery.results.map(r=>r.model_id),known=new Set(discoveredModelIds);
@@ -33,7 +33,11 @@ export async function inventorySummary(db,userId){
   const designs=id==='copium-cartridge'?[...modelIds,...freeCartridges]:modelIds;
   return {familyId:id,ownedModels:designs.filter(m=>modelCounts[m]>0).length,discoveredModels:designs.filter(m=>known.has(m)).length,totalModels:designs.length,copies:designs.reduce((sum,m)=>sum+(modelCounts[m]||0),0)};
  });
- return {designs:counts.results.map(r=>({cosmetic_id:r.catalog_id,claimed_at:r.first_owned_at})),summary:{totalCopies,modelCounts,discoveredModelIds,newArrivals,unacknowledgedCount:newArrivals,duplicateCopies:totalCopies-counts.results.length,families}};
+ return {designs:counts.results.map(r=>({cosmetic_id:r.catalog_id,claimed_at:r.first_owned_at})),summary:{totalCopies,modelCounts,discoveredModelIds,newArrivals,
+  arrivalModelIds:counts.results.filter(r=>r.unseen).map(r=>r.catalog_id),
+  oldestByModel:Object.fromEntries(counts.results.map(r=>[r.catalog_id,r.first_owned_at])),
+  latestByModel:Object.fromEntries(counts.results.map(r=>[r.catalog_id,r.latest_at])),
+  unacknowledgedCount:newArrivals,duplicateCopies:totalCopies-counts.results.length,families}};
 }
 const badFilter=()=>{throw new AuthError(400,'invalid_filter','Choose an available collection filter.');};
 export function ownerFilters(params,ownerId){

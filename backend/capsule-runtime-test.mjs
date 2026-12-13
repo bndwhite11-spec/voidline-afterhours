@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {authHash} from '../worker/auth.mjs';
-import {choiceEdition,modelAt,participationWrites,collectorEdition,collectorReleaseTables,expandedReleaseTables,releaseTables,validateTables,weekAt} from '../worker/capsule-rules.mjs';
+import {afterhoursReleaseTables,afterhoursEdition,choiceEdition,modelAt,participationWrites,collectorEdition,collectorReleaseTables,expandedReleaseTables,releaseTables,validateTables,weekAt} from '../worker/capsule-rules.mjs';
 const require=createRequire(import.meta.url),wranglerRequire=createRequire(require.resolve('wrangler'));
 const {Miniflare}=await import(pathToFileURL(wranglerRequire.resolve('miniflare')).href);
 const root=new URL('../',import.meta.url),origin='https://capsules.example';
@@ -23,9 +23,10 @@ const compiled=await build({stdin:{resolveDir:root.pathname,loader:'js',contents
   }}`},bundle:true,format:'esm',platform:'browser',target:'es2022',write:false,minify:true});
 const runtime={modules:true,script:compiled.outputFiles[0].text,compatibilityDate:'2026-05-15',d1Databases:{DB:'capsule-verification'}};
 const mf=new Miniflare({d1Persist:false,workers:[
-  {...runtime,name:'baseline',routes:['capsules.example/*']},
+  {...runtime,name:'baseline',routes:['capsules.example/*'],bindings:{CAPSULE_AFTERHOURS_EDITION:'0'}},
   {...runtime,name:'expanded',routes:['expanded.capsules.example/*'],bindings:{CAPSULE_EXPANDED_FAMILIES:'1'}},
-  {...runtime,name:'collector',routes:['collector.capsules.example/*'],bindings:{CAPSULE_COLLECTOR_EDITION:'1'}},
+  {...runtime,name:'collector',routes:['collector.capsules.example/*'],bindings:{CAPSULE_AFTERHOURS_EDITION:'0',CAPSULE_COLLECTOR_EDITION:'1'}},
+  {...runtime,name:'afterhours',routes:['afterhours.capsules.example/*']},
   {...runtime,name:'paused',routes:['paused.capsules.example/*'],bindings:{CAPSULE_ISSUANCE_PAUSED:'1',CAPSULE_OPENING_PAUSED:'1'}}
 ]});
 let deployment='baseline';
@@ -86,8 +87,8 @@ try {
   const capsule=(id,path='',body,expected=200)=>call(id,'/api/capsules'+path,body,expected).then(r=>r.data);
   const count=async(sql,...args)=>(await query(sql,...args).first()).n;
   const policyIds=(await query('SELECT model_id FROM collectible_model_policies ORDER BY model_id').all()).results.map(r=>r.model_id);
-  assert.deepEqual(policyIds,collectorReleaseTables.flatMap(f=>f.models.map(m=>m.id)).sort());
-  for(const family of collectorReleaseTables) {
+  assert.deepEqual(policyIds,afterhoursReleaseTables.flatMap(f=>f.models.map(m=>m.id)).sort());
+  for(const family of afterhoursReleaseTables) {
     let min=0;
     for (const model of family.models) {
       assert.equal(modelAt(min,family.models).id,model.id); min+=model.weight;
@@ -96,7 +97,7 @@ try {
     assert.equal(min,10000);assert.throws(()=>modelAt(10000,family.models));
   }
   assert.throws(()=>validateTables([{...releaseTables[0],models:[{...releaseTables[0].models[0],weight:1}]}]));
-  console.log('PASS frozen release content, 35 guarded model IDs and both integer boundaries of every weighted outcome');
+  console.log('PASS frozen release content, 62 guarded model IDs and both integer boundaries of every weighted outcome');
 
   await session('older');await session('incoming',false);await session('stranger');
   await capsule(null,'',undefined,401);
@@ -250,6 +251,32 @@ try {
   await capsule('checkin','/check-in',{expectedAccountId:'older'},409);
   deployment='baseline';await capsule('checkin','/check-in',{},503);
   console.log('PASS v3 edition preserves two prior editions, old odds, 14 protected model IDs, concurrent opening integrity, check-in privacy and one guaranteed transferable lifetime reward');
+  deployment='afterhours';
+  assert.deepEqual((await capsule('older',detail)).families,releaseTables);
+  assert.deepEqual((await capsule('checkin','/'+after.capsules[0].id)).families,collectorReleaseTables);
+  assert.deepEqual(afterhoursReleaseTables.slice(0,7),collectorReleaseTables);
+  assert.equal(afterhoursReleaseTables.length,16);
+  for (const {id:familyId,models} of afterhoursReleaseTables.slice(7)){
+    assert.deepEqual(models.map(m=>m.weight),[5000,3500,1500]);
+    const actor='new-'+familyId;await session(actor);
+    const row=(await capsule(actor,'/reconcile',{})).capsules[0];
+    const contents=await capsule(actor,'/'+row.id);
+    assert.equal(contents.capsule.editionId,afterhoursEdition);
+    assert.deepEqual(contents.families,afterhoursReleaseTables);
+    const action={familyId,clientId:crypto.randomUUID()};
+    const result=(await capsule(actor,'/'+row.id+'/open',action)).opening;
+    assert(models.some(m=>m.id===result.modelId));
+    assert.equal((await capsule(actor,'/'+row.id+'/open',action)).opening.instanceId,result.instanceId);
+    await call(actor,'/api/cosmetics/claim',{cosmeticId:result.modelId},409);
+  }
+  const nextWeek='2026-01-19';
+  for(let i=0;i<3;i++){
+    const ms=Date.parse(nextWeek)+i*86400000;
+    await query('INSERT INTO capsule_stamps(account_id,utc_day,utc_week,committed_at,edition_id) VALUES(?,?,?,?,?)',
+      'checkin',new Date(ms).toISOString().slice(0,10),nextWeek,ms,afterhoursEdition).run();
+  }
+  assert.equal(await count("SELECT COUNT(*) n FROM gift_instances WHERE owner_id='checkin' AND origin_kind='milestone'"),1);
+  console.log('PASS edition four preserves frozen tables, opens all nine new families and keeps the lifetime milestone unique');
   deployment='paused';
   const beforePause=(await capsule(localId)).capsules[0];
   await capsule(localId,'/'+beforePause.id+'/open',{familyId:'pepe-keycap',clientId:crypto.randomUUID()},503);

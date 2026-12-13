@@ -380,6 +380,13 @@ export function create(options={},injected={}) {
   if(!authenticity||authenticity.shieldColour!==0)return {...base,type:'unavailable',text:'The sender identity or device is not verified. Verify it before displaying this message.'};
   const content=event.getOriginalContent?.()||event.getContent(),relation=content['m.relates_to']||{},editing=relation.rel_type==='m.replace',actual=editing&&content['m.new_content']?content['m.new_content']:content,actualRelation=actual['m.relates_to']||relation;
   if(event.getType()==='m.room.message'){
+   const note=content[giftKey];
+   if(note&&!editing){
+    if((base.sender!==state.userId&&note.peer!==state.userId)||typeof note.message!=='string'||typeof note.phrase!=='string'
+       ||Array.from(note.message).length>180||Array.from(note.phrase).length>24||typeof note.requestId!=='string')return null;
+    return {...base,type:'text',text:note.thankYou?'Private gift reply':'Private gift dedication',
+     giftNote:{requestId:cleanString(note.requestId,128),message:note.message,phrase:note.phrase,thankYou:!!note.thankYou}};
+   }
    const attachment=actual.file&&actual.file.v==='v2'?{name:cleanString(actual.filename||actual.body,255),mime:safeMime(actual.info?.mimetype),size:Number.isSafeInteger(actual.info?.size)?actual.info.size:null,kind:actual.msgtype==='m.image'?'image':actual.msgtype==='m.audio'?'audio':'file',durationMs:Number.isFinite(actual.info?.duration)?actual.info.duration:null}:null;
    return {...base,type:'text',text:attachment?'':cleanString(actual.body),replyToId:actualRelation['m.in_reply_to']?.event_id||null,threadRootId:actualRelation.rel_type==='m.thread'?actualRelation.event_id:null,edited:editing,replaces:editing?relation.event_id:null,...(attachment?{attachment,hasAttachment:true}:{})};
   }
@@ -430,8 +437,62 @@ export function create(options={},injected={}) {
  async function listDrafts(){const ticket=current(),store=privateStore(ticket),rows=new Map();for(const id of await store.list('draft:')){const value=await store.get(id);unchanged(ticket);if(value)rows.set(id,value);}for(const [id,value]of draftCache)rows.set(id,value);return [...rows.values()].filter(value=>value.text||value.pending);}
  async function pendingSends(roomId){const {ticket}=await requireEncrypted(roomId),store=privateStore(ticket),rows=[];for(const id of await store.list('outbox:')){const value=await store.get(id);unchanged(ticket);if(value?.roomId===roomId&&!value.result)rows.push({roomId,clientId:value.clientId,type:value.type,text:cleanString(value.content?.body),hasAttachment:!!value.content?.file,replyToId:value.content?.['m.relates_to']?.['m.in_reply_to']?.event_id||null,threadRootId:value.content?.['m.relates_to']?.rel_type==='m.thread'?value.content['m.relates_to'].event_id:null,createdAt:value.createdAt,requiresOriginalSession:value.tokenBinding!==tokenBinding});}return rows;}
  async function retryPending(roomId,clientId){const {ticket}=await requireEncrypted(roomId),record=await privateStore(ticket).get('outbox:'+encodeURIComponent(roomId)+'|'+clientId);unchanged(ticket);if(!record)throw fail('VOID_RETRY_MISSING','This pending send is no longer available.');if(record.result)return record.result;return encryptedSend(roomId,record.type,record.content,clientId);}
+ // Only the enrolled VOIDLINE adapter supplies this callback. Revalidate on
+ // every retry, including recovery from an encrypted outbox after a refresh.
+ async function giftPeer(ticket,receipt){
+  if(!options.giftRoute)throw fail('VOID_GIFT_ROUTE','Connect your enrolled device for private dedications.');
+  const {requestId,recipientId,catalogId,thankYou}=receipt;
+  const route=await options.giftRoute({requestId,recipientId,catalogId,thankYou,deviceId:state.deviceId});
+  unchanged(ticket);
+  if(route?.self!==state.userId||!route.peer||route.peer===state.userId||(ticket.client.getIgnoredUsers?.()||[]).includes(route.peer))
+   throw fail('VOID_GIFT_ROUTE','This device cannot deliver that dedication.');
+  return route.peer;
+ }
+ const giftKey='io.voidline.gift.v1';
+ function giftRoom(ticket,peer,pinned){
+  if(!peer||peer===state.userId||(ticket.client.getIgnoredUsers?.()||[]).includes(peer))return null;
+  const direct=ticket.client.getAccountData?.('m.direct')?.getContent?.()?.[peer];
+  return ticket.client.getRooms().filter(room=>room.getMyMembership()==='join'&&
+    (Array.isArray(direct)&&direct.includes(room.roomId)||room.getDMInviter?.()===peer)&&room.getJoinedMemberCount()===2)
+    .sort((a,b)=>a.roomId.localeCompare(b.roomId)).find(r=>!pinned||r.roomId===pinned);
+ }
+ async function verifyGiftChat({matrixUserId,receipt}){
+  if(!options.giftRoute)return false;
+  const ticket=current(),peer=receipt?await giftPeer(ticket,receipt):matrixUserId;
+  const room=giftRoom(ticket,peer);
+  if(!room)return false;
+  const {users}=await requireEncrypted(room.roomId,{verify:true});
+  unchanged(ticket);
+  return users.length===2&&users.includes(peer);
+ }
+ async function sendGiftNote({requestId,recipientId,catalogId,message='',phrase='',thankYou=false}){
+  if(![requestId,recipientId,catalogId].every(s=>typeof s==='string'&&s.length>0&&s.length<=128)||
+     typeof message!=='string'||typeof phrase!=='string'||![message,phrase].some(s=>s.trim())||
+     Array.from(message).length>180||Array.from(phrase).length>24||
+     (phrase&&!catalogId.startsWith('gift-still-awake-pager-')))
+   throw fail('VOID_GIFT_TEXT','Use up to 180 characters and up to 24 characters for a pager phrase.');
+  const ticket=current(),receipt={requestId,recipientId,catalogId,thankYou:!!thankYou};
+  const peer=await giftPeer(ticket,receipt);
+  // A receipt has one deterministic room and transaction ID. Never reroute
+  // an uncertain response to another conversation.
+  const txn='gift.'+(thankYou?'thanks.':'note.')+requestId;
+  const store=privateStore(ticket),saved=await store.get('gift-room:'+txn);unchanged(ticket);
+  const room=giftRoom(ticket,peer,saved?.roomId);
+  if(!room)throw fail('VOID_GIFT_ROOM','Open a verified encrypted direct chat with this friend to deliver your note.');
+  const key='gift-room:'+txn;
+  if(!saved)await store.put(key,{roomId:room.roomId});
+  unchanged(ticket);
+  return encryptedSend(room.roomId,'m.room.message',{msgtype:'m.text',body:thankYou?'Private gift reply':'Private gift dedication',
+    [giftKey]:{...receipt,peer,message,phrase}},txn);
+ }
  async function encryptedSend(roomId,type,content,clientId){
-  const {ticket}=await requireEncrypted(roomId,{verify:true});
+  const {ticket,users}=await requireEncrypted(roomId,{verify:true});
+  const note=content[giftKey];
+  if(note){
+   const peer=await giftPeer(ticket,note);
+   if(peer!==note.peer||users.length!==2||!users.includes(peer))
+    throw fail('VOID_GIFT_ROOM','The direct chat membership changed. Your dedication was not sent.');
+  }
   const store=privateStore(ticket),txn=clientId||ticket.client.makeTxnId();
   if(typeof txn!=='string'||!/^[A-Za-z0-9_.~-]{1,150}$/.test(txn))throw fail('VOID_RETRY_ID','Use a valid stable message identifier.');
   const key=encodeURIComponent(roomId)+'|'+txn,persisted=outbox.get(key)||await store.get('outbox:'+key),fingerprint=Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([type,content])))),n=>n.toString(16).padStart(2,'0')).join('');unchanged(ticket);
@@ -729,7 +790,7 @@ export function create(options={},injected={}) {
   for(const room of ticket.client.getRooms()){const encrypted=await ticket.client.getCrypto().isEncryptionEnabledInRoom(room.roomId);unchanged(ticket);if(encrypted){await ticket.client.getCrypto().forceDiscardSession(room.roomId);unchanged(ticket);}}
   return {deviceId,revoked:true,synchronizationRequired:true};
  }
- return Object.freeze({callsAvailable:()=>!!calls?.supported(),startCall:(room,kind)=>{if(!calls?.supported())throw fail('VOID_CALL','Calling is unavailable on this device.');return calls.start(room,kind);},connect,disconnect,requestWriterHandoff,respondToWriterHandoff,status:()=>({...state}),listRooms,listInvitations,invitation,acceptInvitation,declineInvitation,blockUser,leaveRoom,roomMembers,inviteParticipant,cancelInvitation,removeParticipant,createRoom,timeline,older,sendText,react,edit,deleteMessage,jumpToEvent,getRoomPermissions,getPins,setPinned,sendAttachment,downloadAttachment,saveDraft,getDraft,listDrafts,clearDraft,pendingSends,retryPending,saveNote,saveMessage,savedMessages,listSaved:savedMessages,removeSaved,search,indexHistory,devices,fingerprint,verifyFingerprint,requestVerification,acceptVerification,startVerification,confirmVerification,setupRecovery,restoreRecovery,securityStatus,revokeDevice});
+ return Object.freeze({sendGiftNote,verifyGiftChat,canSendGiftNote:()=>!!options.giftRoute,callsAvailable:()=>!!calls?.supported(),startCall:(room,kind)=>{if(!calls?.supported())throw fail('VOID_CALL','Calling is unavailable on this device.');return calls.start(room,kind);},connect,disconnect,requestWriterHandoff,respondToWriterHandoff,status:()=>({...state}),listRooms,listInvitations,invitation,acceptInvitation,declineInvitation,blockUser,leaveRoom,roomMembers,inviteParticipant,cancelInvitation,removeParticipant,createRoom,timeline,older,sendText,react,edit,deleteMessage,jumpToEvent,getRoomPermissions,getPins,setPinned,sendAttachment,downloadAttachment,saveDraft,getDraft,listDrafts,clearDraft,pendingSends,retryPending,saveNote,saveMessage,savedMessages,listSaved:savedMessages,removeSaved,search,indexHistory,devices,fingerprint,verifyFingerprint,requestVerification,acceptVerification,startVerification,confirmVerification,setupRecovery,restoreRecovery,securityStatus,revokeDevice});
 }
 const api=Object.freeze({create,createLocalSaved,enrollEncryptedMessaging,getEncryptedEnrollmentStatus,clearEncryptedEnrollment,prepareEncryptedPasswordChange,limits:Object.freeze({maxParticipants:MAX_PARTICIPANTS,maxInvites:MAX_PARTICIPANTS-1})});
 if(typeof window!=='undefined')window.VoidSecureMessenger=api;

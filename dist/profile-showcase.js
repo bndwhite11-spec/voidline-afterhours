@@ -29,19 +29,107 @@
   seed(profile);
   function value(){return clone(slots);}
   function project(){return slots.map(slot=>{const row=rowFor(slot.instanceId)||{};return {slot:slot.slot,instance_id:slot.instanceId,catalog_id:row.catalog_id||null,name:titleFor(row),show_sender:slot.showSender?1:0,...(slot.featured?{featured:true}:{}),...(slot.showSender&&row.sender_username?{sender_username:row.sender_username,sender_name:row.sender_name||row.sender_username}:{})};});}
+  const sceneOptions={desk:'Desk',bookshelf:'Bookshelf',case:'Display case'};
+  const finishOptions={graphite:'Graphite',walnut:'Walnut',porcelain:'Porcelain'};
+  let scene=draft.showcaseScene||profile.showcaseScene||'desk',finish=draft.showcaseFinish||profile.showcaseFinish||'graphite';
+  let dragging=null,sets=null,loadingFinishes=false;
+  function sceneValue(){return {showcaseScene:scene,showcaseFinish:finish};}
+  function renderScene(){
+   const host=root?.querySelector('[data-ps-scene]');
+   if(!host)return;
+   const options=(list,active)=>Object.entries(list).map(([id,label])=>`<option value="${esc(id)}" ${id===active?'selected':''}>${esc(label)}</option>`).join('');
+   const finishes={...finishOptions};
+   for(const family of sets||[]){
+    if(family.completion.earned)finishes[family.completion.id]=family.name+' · Family plate';
+   }
+   if(!Object.hasOwn(finishes,finish))finishes[finish]='Saved family plate';
+   host.innerHTML=`<div class="ps-scene-settings">
+      <label class="vh-field">Setting<select data-ps-setting="scene" ${busy?'disabled':''}>${options(sceneOptions,scene)}</select></label>
+      <label class="vh-field">Finish<select data-ps-setting="finish" ${busy?'disabled':''}>${options(finishes,finish)}</select></label>
+     </div>
+     <p class="ps-fine">Your showcase audience can see the finish. A family plate shows which set you completed.</p>`;
+  }
+  async function loadFinishes(){
+   if(loadingFinishes||sets||!alive())return;
+   const host=root.querySelector('[data-ps-rewards]');
+   if(!host)return;
+   loadingFinishes=true;host.innerHTML='<p class="ps-fine" role="status">Checking family progress…</p>';
+   try{
+    const result=await bridge.request('/api/capsules/stamps');
+    if(!alive())return;
+    const families=result.stamps?.families;
+    if(!Array.isArray(families))throw Error('Unavailable');
+    sets=families.filter(family=>family.completion?.id&&family.completion.modelIds?.length&&Array.isArray(family.models));
+    const focused=root.querySelector('[data-ps-setting]:focus')?.dataset.psSetting;
+    renderScene();
+    if(focused)root.querySelector('[data-ps-setting="'+focused+'"]')?.focus?.({preventScroll:true});
+    host.innerHTML=`<details><summary>Family plates · ${sets.filter(f=>f.completion.earned).length} of ${sets.length} unlocked</summary>
+     <p class="ps-fine">Discover each capsule design in a set to earn its plate permanently. Free editions are separate. Sending a gift keeps its discovery. Choose unlocked plates under Finish.</p>
+     ${sets.map(family=>{
+      const models=family.completion.modelIds.map(id=>family.models.find(model=>model.id===id));
+      const progress=models.filter(model=>model?.discovered).length;
+      return `<details class="ps-set"><summary>${esc(family.name)} · ${family.completion.earned?'Unlocked':progress+' / '+models.length}</summary>
+       <ul>${models.map(model=>`<li>${esc(model?.name||'Unavailable design')} <small>${model?.discovered?'Discovered':'Undiscovered'}</small></li>`).join('')}</ul>
+      </details>`;
+     }).join('')}</details>`;
+   }catch{
+    if(alive())host.innerHTML='<p class="ps-fine">Family rewards unavailable. Your finish stays selected. <button class="vh-text-button" type="button" data-ps-action="retry-finishes">Retry</button></p>';
+   }finally{loadingFinishes=false;}
+  }
+  function renderRail(){
+   const host=root?.querySelector('[data-ps-rail]');
+   if(!host)return;
+   host.innerHTML=[1,2,3].map(number=>{
+    const slot=slotAt(number),row=slot?rowFor(slot.instanceId):null;
+    const title=slot?titleFor(row):'Choose gift';
+    return `<button type="button" data-ps-action="choose" data-slot="${number}" data-ps-drop="${number}" draggable="${!!slot&&!busy}" ${busy?'disabled':''}
+      aria-label="Position ${number}, ${esc(title)}. Choose gift" title="${slot?'Drag to another position, or use Move left and Move right':'Choose gift'}">
+      <span aria-hidden="true">${row?.catalog_id?art(row.catalog_id):'+'}</span>
+      <small>${number} · ${esc(title)}</small>
+     </button>`;
+   }).join('');
+  }
+  function move(number,target){
+   if(!alive()||busy||!slotAt(number)||![1,2,3].includes(target)||target===number)return;
+   if(pickerSlot!==null){pickerSlot=null;loadSerial++;loading=false;renderPicker();}
+   commit(slots.map(row=>({...row,slot:row.slot===number?target:row.slot===target?number:row.slot})),
+     'Showcase order updated. Save profile to publish it.',
+     '[data-ps-slot="'+target+'"] [data-ps-action="move"]:not(:disabled)');
+   renderResults();
+  }
+  function drag(event){
+   const button=event.target.closest?.('[data-ps-drop]'),number=Number(button?.dataset.psDrop);
+   if(event.type==='dragstart'){
+    if(!button||busy||!alive()||!slotAt(number))return;
+    dragging={number,instance:slotAt(number).instanceId};
+    event.dataTransfer?.setData('application/x-voidline-position',String(number));
+    if(event.dataTransfer)event.dataTransfer.effectAllowed='move';
+   }else if(dragging){
+    for(const item of root.querySelectorAll('.ps-drop-target'))item.classList.remove('ps-drop-target');
+    if(event.type==='dragover'&&button){event.preventDefault();button.classList.add('ps-drop-target');}
+    if(event.type==='drop'||event.type==='dragend'){
+     const source=dragging;dragging=null;
+     if(event.type==='drop'&&button&&slotAt(source.number)?.instanceId===source.instance){
+      event.preventDefault();move(source.number,number);
+     }
+    }
+   }
+  }
+  const dragEvents=['dragstart','dragover','dragleave','drop','dragend'];
   function commit(next,message,focus){
    if(!alive()||busy)return;
-   slots=normalize(next);detailSerial++;error='';notice=message||'Showcase draft updated. Save profile to publish it.';detailInstance=null;renderSlots(focus);onChange(value());
+   slots=normalize(next);detailSerial++;error='';notice=message||'Showcase draft updated. Save profile to publish it.';detailInstance=null;renderSlots(focus);onChange(value(),sceneValue());
   }
   const slotAt=number=>slots.find(row=>row.slot===number);
-  function sourceCopy(row){const source=({claim:'Collected by you','legacy-claim':'Preserved collection item',gift:'Received gift',transfer:'Accepted transfer',capsule:'Choice Capsule',milestone:'Participation milestone'})[row?.origin_kind]||'Owned gift';return [editionFor(row),source].filter(Boolean).join(' · ');}
+  function sourceCopy(row){const source=({claim:'Collected by you','legacy-claim':'Preserved collection item',gift:'Received gift',transfer:'Accepted transfer',choice:'Chosen with stamps',capsule:'Choice Capsule',milestone:'Participation milestone'})[row?.origin_kind]||'Owned gift';return [editionFor(row),source].filter(Boolean).join(' · ');}
   function senderAvailable(row){return !!row?.sender_username||row?.senderDisclosureAvailable===true;}
   function slotHTML(number){
    const slot=slotAt(number),row=slot?rowFor(slot.instanceId):null,name=slot?titleFor(row):'Empty slot';
-   return `<li class="ps-slot ${slot?'is-filled':''}" data-ps-slot="${number}"><header><span>Position ${number}</span>${slot?`<button type="button" class="vh-text-button" data-ps-action="remove" data-slot="${number}" aria-label="Remove ${esc(name)} from position ${number}">Remove</button>`:''}</header><div class="ps-slot-main"><span class="ps-slot-art" aria-hidden="true">${slot&&row?.catalog_id?art(row.catalog_id):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M5 8h14v12H5zM3 5h18v4H3zM12 5v15M12 5C4 6 6-3 12 5Zm0 0c8 1 6-8 0 0Z"/></svg>'}</span><div><h4>${esc(name)}</h4><p>${slot?esc(sourceCopy(row)):'Choose a gift you already own.'}</p>${slot?`<small class="ps-instance" title="Owned instance identifier">${esc(shortID(slot.instanceId))}</small>`:''}</div></div><div class="ps-slot-actions">${slot?`<button type="button" class="vh-secondary" data-ps-action="feature" data-slot="${number}" aria-pressed="${!!slot.featured}">${slot.featured?'Featured item':'Feature item'}</button>`: ''}<button type="button" class="vh-secondary" data-ps-action="choose" data-slot="${number}" aria-expanded="${pickerSlot===number}" aria-controls="${prefix}-picker">${slot?'Replace item':'Choose gift'}</button>${slot?`<button type="button" class="vh-secondary" data-ps-action="inspect" data-slot="${number}" ${row?.catalog_id?'':'disabled'}>Inspect item</button><div class="ps-reorder" role="group" aria-label="Move ${esc(name)}"><button type="button" class="vh-secondary" data-ps-action="move" data-slot="${number}" data-target="${number-1}" ${number===1?'disabled':''} aria-label="Move ${esc(name)} earlier">Earlier</button><button type="button" class="vh-secondary" data-ps-action="move" data-slot="${number}" data-target="${number+1}" ${number===3?'disabled':''} aria-label="Move ${esc(name)} later">Later</button></div>`:''}</div>${slot?`<label class="ps-disclosure"><input type="checkbox" data-ps-sender="${number}" ${slot.showSender?'checked':''} ${!senderAvailable(row)&&!slot.showSender?'disabled':''}><span>Show original gift sender${row?.sender_username?` <b>@${esc(row.sender_username)}</b>`:''}</span></label>${row?.pending_transfer_id?'<p class="ps-fine">Transfer pending. This item stays on the profile only while you still own it.</p>':''}<p class="ps-fine">${senderAvailable(row)?'Off keeps this attribution hidden on your profile. This never includes a private gift message.':'No permitted sender attribution is available for this item.'}</p>`:''}</li>`;
+   return `<li class="ps-slot ${slot?'is-filled':''}" data-ps-slot="${number}"><header><span>Position ${number}</span>${slot?`<button type="button" class="vh-text-button" data-ps-action="remove" data-slot="${number}" aria-label="Remove ${esc(name)} from position ${number}">Remove</button>`:''}</header><div class="ps-slot-main"><span class="ps-slot-art" aria-hidden="true">${slot&&row?.catalog_id?art(row.catalog_id):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M5 8h14v12H5zM3 5h18v4H3zM12 5v15M12 5C4 6 6-3 12 5Zm0 0c8 1 6-8 0 0Z"/></svg>'}</span><div><h4>${esc(name)}</h4><p>${slot?esc(sourceCopy(row)):'Choose a gift you already own.'}</p>${slot?`<small class="ps-instance" title="Owned instance identifier">${esc(shortID(slot.instanceId))}</small>`:''}</div></div><div class="ps-slot-actions">${slot?`<button type="button" class="vh-secondary" data-ps-action="feature" data-slot="${number}" aria-pressed="${!!slot.featured}">${slot.featured?'Featured item':'Feature item'}</button>`: ''}<button type="button" class="vh-secondary" data-ps-action="choose" data-slot="${number}" aria-expanded="${pickerSlot===number}" aria-controls="${prefix}-picker">${slot?'Replace item':'Choose gift'}</button>${slot?`<button type="button" class="vh-secondary" data-ps-action="inspect" data-slot="${number}" ${row?.catalog_id?'':'disabled'}>Inspect item</button><div class="ps-reorder" role="group" aria-label="Move ${esc(name)}"><button type="button" class="vh-secondary" data-ps-action="move" data-slot="${number}" data-target="${number-1}" ${number===1?'disabled':''} aria-label="Move ${esc(name)} left">Move left</button><button type="button" class="vh-secondary" data-ps-action="move" data-slot="${number}" data-target="${number+1}" ${number===3?'disabled':''} aria-label="Move ${esc(name)} right">Move right</button></div>`:''}</div>${slot?`<label class="ps-disclosure"><input type="checkbox" data-ps-sender="${number}" ${slot.showSender?'checked':''} ${!senderAvailable(row)&&!slot.showSender?'disabled':''}><span>Show original gift sender${row?.sender_username?` <b>@${esc(row.sender_username)}</b>`:''}</span></label>${row?.pending_transfer_id?'<p class="ps-fine">Transfer pending. This item stays on the profile only while you still own it.</p>':''}<p class="ps-fine">${senderAvailable(row)?'Off keeps this attribution hidden on your profile. This never includes a private gift message.':'No permitted sender attribution is available for this item.'}</p>`:''}</li>`;
   }
   function renderSlots(focus){
    if(!root||disposed)return;
+   renderRail();
    const list=root.querySelector('[data-ps-slots]');if(list)list.innerHTML=[1,2,3].map(slotHTML).join('');
    const status=root.querySelector('[data-ps-status]'),failure=root.querySelector('[data-ps-error]');if(status)status.textContent=notice;if(failure)failure.textContent=error;
    const selected=root.querySelector('[data-ps-selected-count]');if(selected)selected.textContent=`${slots.length} of 3 positions filled`;
@@ -107,6 +195,7 @@
    }catch(reason){if(alive()&&ticket===detailSerial){error=reason.message||'This owned item is unavailable. Your draft is unchanged.';renderSlots();}}
   }
   function click(event){const button=event.target.closest?.('[data-ps-action]');if(!button||!root.contains(button))return;event.preventDefault();if(!alive()||busy||button.disabled)return;const number=Number(button.dataset.slot),action=button.dataset.psAction;
+   if(action==='retry-finishes')return loadFinishes();
    if(action==='offer-position'){
     if(!offered||![1,2,3].includes(number))return;const row=offered,existing=slots.find(slot=>slot.instanceId===row.id);if(existing){offered=null;notice=`This instance is already shown in position ${existing.slot}.`;renderSlots();return;}
     const previous=slotAt(number);offered=null;commit([...slots.filter(slot=>slot.slot!==number),{slot:number,instanceId:row.id,showSender:false}],previous?`Replaced ${titleFor(rowFor(previous.instanceId))} with ${titleFor(row)} in this draft. Both items stay yours.`:'Gift added to the showcase draft. Save profile to publish it.','[data-ps-slot="'+number+'"] [data-ps-action="choose"]');
@@ -117,15 +206,22 @@
     commit(next,enable?'Featured gift selected. Save profile to publish it.':'Featured gift cleared. Save profile to publish it.','[data-ps-slot="'+number+'"] [data-ps-action="feature"]');
    }else if(action==='choose')choose(number);
    else if(action==='remove'){commit(slots.filter(row=>row.slot!==number),'Removed from the showcase draft. You still own this gift.','[data-ps-slot="'+number+'"] [data-ps-action="choose"]');if(pickerSlot===number)closePicker();}
-   else if(action==='move'){const target=Number(button.dataset.target);if(![1,2,3].includes(target))return;if(pickerSlot!==null){pickerSlot=null;loadSerial++;loading=false;renderPicker();}commit(slots.map(row=>({...row,slot:row.slot===number?target:row.slot===target?number:row.slot})),'Showcase order updated. Save profile to publish it.','[data-ps-slot="'+target+'"] [data-ps-action="move"]:not(:disabled)');renderResults();}
+   else if(action==='move')move(number,Number(button.dataset.target));
    else if(action==='pick'){const row=rowFor(button.dataset.instance);if(!row||row.pending_transfer_id&&slotAt(pickerSlot)?.instanceId!==row.id||slots.some(slot=>slot.instanceId===row.id&&slot.slot!==pickerSlot))return;const previous=slotAt(pickerSlot),preserve=previous?.instanceId===row.id?previous.showSender:false;commit([...slots.filter(slot=>slot.slot!==pickerSlot),{slot:pickerSlot,instanceId:row.id,showSender:preserve}],previous?`Replaced ${titleFor(rowFor(previous.instanceId))} with ${titleFor(row)} in this draft. Both items stay yours.`:'Gift added to the showcase draft. Save profile to publish it.');closePicker();}
    else if(action==='close-picker')closePicker();else if(action==='next'&&hasMore)loadPage(pageOffset+30,true);else if(action==='previous')loadPage(Math.max(0,pageOffset-30),true);else if(action==='retry')loadPage(pageOffset,true);else if(action==='inspect')inspect(number);else if(action==='close-detail'){detailInstance=null;const node=root.querySelector('[data-ps-details]');if(node){node.hidden=true;node.replaceChildren();}}
   }
-  function change(event){if(!alive()||busy)return;const input=event.target;if(input.matches?.('[data-ps-filter]')){designFilter=catalog.some(row=>row.id===input.value)?input.value:'';loadPage(0);return;}if(input.matches?.('[data-ps-sender]')){const number=Number(input.dataset.psSender),selected=slotAt(number),row=selected?rowFor(selected.instanceId):null;if(!selected||input.checked&&!senderAvailable(row))return;commit(slots.map(slot=>slot.slot===number?{...slot,showSender:input.checked}:slot),'Sender disclosure updated for this draft. Save profile to publish it.','[data-ps-sender="'+number+'"]');}}
-  function mount(container){if(disposed)throw Error('The showcase editor was disposed.');if(root&&root!==container){root.removeEventListener('click',click);root.removeEventListener('change',change);}root=container;if(!root)return;root.classList.add('ps-editor');root.innerHTML=`<header class="ps-heading"><div><h3>Gift showcase</h3><p>Arrange up to three owned objects. Removing an object here keeps it in your inventory.</p></div><span data-ps-selected-count></span></header><ol class="ps-slots" data-ps-slots aria-label="Profile gift positions"></ol><section class="ps-picker ps-offer" data-ps-offer hidden aria-label="Place the selected gift on your profile"></section><p class="ps-status" data-ps-status role="status"></p><p class="ps-error" data-ps-error role="alert"></p><section id="${prefix}-picker" class="ps-picker" data-ps-picker hidden aria-label="Choose an owned gift"></section><section class="ps-details" data-ps-details hidden aria-label="Gift instance details"></section>`;root.addEventListener('click',click);root.addEventListener('change',change);renderSlots();return api;}
-  function update(next={}){if(disposed)return;let changed=false;if(next.profile){profile=next.profile;seed(profile);changed=true;}if(next.draft){const following=normalize(next.draft.showcaseSlots??slots);if(JSON.stringify(following)!==JSON.stringify(slots)){slots=following;changed=true;}}if(typeof next.busy==='boolean'&&next.busy!==busy){busy=next.busy;changed=true;}if(changed){renderSlots();if(pickerSlot!==null)renderResults();}}
-  function dispose(){disposed=true;loadSerial++;detailSerial++;offerSerial++;offered=null;loadTask=null;if(root){root.removeEventListener('click',click);root.removeEventListener('change',change);}root=null;metadata.clear();catalog=[];pageItems=[];}
-  const api=Object.freeze({mount,value,project,update,focusInstance,dispose});return api;
+  function change(event){if(!alive()||busy)return;const input=event.target;
+   if(input.dataset.psSetting){
+    if(input.dataset.psSetting==='scene'&&Object.hasOwn(sceneOptions,input.value))scene=input.value;
+    else if(input.dataset.psSetting==='finish'&&(Object.hasOwn(finishOptions,input.value)||sets?.some(f=>f.completion.earned&&f.completion.id===input.value)))finish=input.value;
+    else return;
+    onChange(value(),sceneValue());return;
+   }
+   if(input.matches?.('[data-ps-filter]')){designFilter=catalog.some(row=>row.id===input.value)?input.value:'';loadPage(0);return;}if(input.matches?.('[data-ps-sender]')){const number=Number(input.dataset.psSender),selected=slotAt(number),row=selected?rowFor(selected.instanceId):null;if(!selected||input.checked&&!senderAvailable(row))return;commit(slots.map(slot=>slot.slot===number?{...slot,showSender:input.checked}:slot),'Sender disclosure updated for this draft. Save profile to publish it.','[data-ps-sender="'+number+'"]');}}
+  function mount(container){if(disposed)throw Error('The showcase editor was disposed.');if(root&&root!==container){root.removeEventListener('click',click);root.removeEventListener('change',change);for(const type of dragEvents)root.removeEventListener(type,drag);}root=container;if(!root)return;root.classList.add('ps-editor');root.innerHTML=`<header class="ps-heading"><div><h3>Gift showcase</h3><p>Removing a gift here keeps it in your inventory. Sender names stay hidden unless you choose to share them.</p></div><span data-ps-selected-count></span></header><div data-ps-scene></div><div class="ps-rewards" data-ps-rewards></div><div class="ps-rail" data-ps-rail role="group" aria-label="Arrange three gifts"></div><p class="ps-fine ps-help">Drag to swap positions, or use Move left and Move right below. Tap a gift in the profile preview to play it.</p><ol class="ps-slots" data-ps-slots aria-label="Profile gift positions"></ol><section class="ps-picker ps-offer" data-ps-offer hidden aria-label="Place the selected gift on your profile"></section><p class="ps-status" data-ps-status role="status"></p><p class="ps-error" data-ps-error role="alert"></p><section id="${prefix}-picker" class="ps-picker" data-ps-picker hidden aria-label="Choose an owned gift"></section><section class="ps-details" data-ps-details hidden aria-label="Gift instance details"></section>`;root.addEventListener('click',click);root.addEventListener('change',change);for(const type of dragEvents)root.addEventListener(type,drag);renderScene();renderSlots();return api;}
+  function update(next={}){if(disposed)return;let changed=false;if(next.profile){profile=next.profile;seed(profile);changed=true;}if(next.draft){scene=next.draft.showcaseScene||scene;finish=next.draft.showcaseFinish||finish;renderScene();const following=normalize(next.draft.showcaseSlots??slots);if(JSON.stringify(following)!==JSON.stringify(slots)){slots=following;changed=true;}}if(typeof next.busy==='boolean'&&next.busy!==busy){busy=next.busy;changed=true;}if(changed){renderScene();renderSlots();if(pickerSlot!==null)renderResults();}}
+  function dispose(){disposed=true;loadSerial++;detailSerial++;offerSerial++;offered=null;loadTask=null;if(root){root.removeEventListener('click',click);root.removeEventListener('change',change);for(const type of dragEvents)root.removeEventListener(type,drag);}root=null;metadata.clear();catalog=[];pageItems=[];}
+  const api=Object.freeze({mount,value,project,update,focusInstance,loadFinishes,dispose});return api;
  }
  window.VoidProfileShowcase=Object.freeze({create,normalize});
 })();

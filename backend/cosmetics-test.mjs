@@ -50,6 +50,78 @@ test('new accounts have zero owned items and every listed cosmetic is explicitly
   assert.equal((await f.call(undefined,'/inventory')).status,401);
  }finally{f.sqlite.close();}
 });
+test('private wishes are independent of receiving access and never expose fulfillment or ownership',async()=>{
+ const f=await fixture();try{
+  const item='gift-rose',key='model:'+item,lookup='/recipient?username=recipient&modelId='+item;
+  await f.ok('recipient','/wishlist',{action:'add',key});
+  assert.equal((await f.call('sender','/wishlist/recipient')).status,403);
+  assert.equal((await f.ok('sender',lookup)).wished,undefined);
+  f.sqlite.prepare("INSERT INTO social_requests VALUES('friends','sender','recipient','accepted',1,1)").run();
+  await f.ok('recipient','/gift-preferences',{receivingScope:'nobody',wishlistVisibility:'friends'});
+  assert.equal((await f.ok('sender','/wishlist/recipient')).entries[0].fulfilled,undefined);
+  assert.equal((await f.call('sender',lookup)).status,404);
+  await f.ok('recipient','/gift-preferences',{receivingScope:'friends',wishlistVisibility:'friends'});
+  assert.equal((await f.ok('sender',lookup)).wished,true);
+  assert.equal((await f.call('stranger',lookup)).status,404);
+  const {gift}=await f.gift();
+  assert.equal((await f.ok('recipient','/wishlist')).entries[0].fulfilled,false);
+  await f.ok('recipient','/gifts/'+gift.id+'/open',{});
+  assert.equal((await f.ok('recipient','/wishlist')).entries[0].fulfilled,true);
+  assert.equal((await f.ok('sender',lookup)).alreadyOwned,undefined);
+  await f.ok('recipient','/settings',{fullInventoryVisibility:'friends'});
+  assert.equal((await f.ok('sender',lookup)).alreadyOwned,true);
+  const next=await f.ok('recipient','/wishlist',{action:'add',key:'model:gift-star'});
+  assert.equal(next.entries.length,2);
+  assert.equal((await f.ok('recipient','/wishlist',{action:'up',key:'model:gift-star',index:1})).entries[1].key,key);
+  assert.equal((await f.ok('recipient','/wishlist',{action:'remove',key})).entries.length,1);
+  f.sqlite.prepare("INSERT INTO social_blocks VALUES('recipient','sender',1)").run();
+  assert.equal((await f.call('sender','/wishlist/recipient')).status,403);
+ }finally{f.sqlite.close();}
+});
+test('wrapping is idempotent, private text stays off gift receipts and new scope blocks acceptance',async()=>{
+ const f=await fixture();try{
+  const body={catalogId:'gift-rose',username:'recipient',recipientId:'recipient',clientId:'gift-wrap-0001',wrapping:'goodnight'};
+  assert.equal((await f.call('sender','/gifts',{...body,phrase:'Private'})).status,503);
+  const {gift}=await f.ok('sender','/gifts',body);
+  assert.equal(gift.wrapping,'goodnight');
+  assert.equal((await f.ok('sender','/gifts',body)).gift.id,gift.id);
+  assert.equal((await f.call('sender','/gifts',{...body,wrapping:'thanks'})).status,409);
+  await f.ok('recipient','/gift-preferences',{receivingScope:'friends',wishlistVisibility:'private'});
+  assert.equal((await f.call('recipient','/gifts/'+gift.id+'/open',{})).status,409);
+  assert.equal((await f.ok('sender','/gifts?box=completed')).total,0);
+  await f.ok('recipient','/gifts/'+gift.id+'/decline',{});
+  assert.equal((await f.ok('sender','/gifts?box=completed')).total,1);
+ }finally{f.sqlite.close();}
+});
+test('a lost response has sender-only status, and cancelling once prevents a later grant',async()=>{
+ const f=await fixture();try{
+  const clientId='free-request-001',status={clientId,transfer:false};
+  const {gift}=await f.gift(clientId);
+  assert.equal((await f.ok('stranger','/request-status',status)).record,null);
+  assert.equal((await f.ok('sender','/request-status',status)).record.id,gift.id);
+  const path='/gifts/'+gift.id;
+  assert.equal((await f.call('recipient',path+'/cancel',{})).status,404);
+  await f.ok('sender',path+'/cancel',{});await f.ok('sender',path+'/cancel',{});
+  assert.equal((await f.call('recipient',path+'/open',{})).status,409);
+  assert.equal((await f.ok('sender','/request-status',status)).record.state,'cancelled');
+  assert.equal((await f.ok('recipient','/instances')).total,0);
+ }finally{f.sqlite.close();}
+});
+test('expired transfers release the original copy, preserve the receipt and never change an older offer',async()=>{
+ const f=await fixture();try{
+  const instance=(await f.ok('sender','/claim',{cosmeticId:'gift-rose'})).instances[0];
+  const body={instanceId:instance.id,username:'recipient',recipientId:'recipient',clientId:'transfer-expiry-001',wrapping:'birthday',expectedOwnershipRevision:0};
+  const {transfer}=await f.ok('sender','/transfers',body);
+  assert.equal(transfer.wrapping,'birthday');
+  assert.equal(transfer.expires_at-transfer.created_at,7*86400000);
+  f.sqlite.prepare("UPDATE gift_transfers SET expires_at=NULL,created_at=1 WHERE id=?").run(transfer.id);
+  assert.equal((await f.ok('recipient','/transfers')).transfers[0].state,'pending');
+  f.sqlite.prepare("UPDATE gift_transfers SET expires_at=1 WHERE id=?").run(transfer.id);
+  assert.equal((await f.call('recipient','/transfers/'+transfer.id+'/open',{})).status,409);
+  assert.equal((await f.ok('sender','/transfers?box=completed')).transfers[0].state,'expired');
+  assert.equal((await f.ok('sender','/instances')).instances[0].pending_transfer_id,null);
+ }finally{f.sqlite.close();}
+});
 test('five free Copium Cartridge designs have separate claims, gift receipts and transferable copies',async()=>{
  const f=await fixture();
  try{
@@ -400,7 +472,10 @@ test('workshop cards, owned copies and reviewed transfers use the same collectib
 test('grant and claim enforce capsule policies and full ownership summaries include an exact copy outside the bootstrap',async()=>{
  const f=await fixture();try{
   const models=(await f.ok('sender','/catalog')).items.filter(i=>i.acquisitionPolicy==='capsule-only');assert.deepEqual(models.map(m=>m.id).sort(),capsuleModels.map(m=>m.id).sort());
-  for(const m of models){assert.equal((await f.call('sender','/claim',{cosmeticId:m.id})).data.error.code,'capsule_only');assert.equal((await f.call('recipient','/gifts',{catalogId:m.id,username:'sender',clientId:'wrong-path'})).data.error.code,'capsule_only');}
+  // Isolate acquisition-policy checks from the separate per-minute API quota.
+  for(const [index,m] of models.entries()){
+   if(index>0&&index%50===0)f.sqlite.exec('DELETE FROM auth_rate_limits');
+   assert.equal((await f.call('sender','/claim',{cosmeticId:m.id})).data.error.code,'capsule_only');assert.equal((await f.call('recipient','/gifts',{catalogId:m.id,username:'sender',clientId:'wrong-path'})).data.error.code,'capsule_only');}
   const id=openedFixture(f,'sender'),large=f.sqlite.prepare("INSERT INTO gift_instances(id,catalog_id,owner_id,origin_kind,created_at) VALUES(?,'gift-cup','sender','gift',?)");for(let i=0;i<210;i++)large.run('older-grid-'+i,10+i);
   const inventory=await f.ok('sender','/inventory'),summary=inventory.summary;assert.equal(inventory.instances.length,200);assert(!inventory.instances.some(i=>i.id===id));assert.deepEqual(summary.families.map(f=>[f.familyId,f.totalModels]),Object.values(collectibleFamilies).map(f=>[f.id,f.modelIds.length+(f.id==='copium-cartridge'?1+Object.keys(cartridgeDesigns).length:0)]));assert.equal(summary.totalCopies,211);assert.equal(summary.duplicateCopies,209);assert.equal(summary.modelCounts['gift-pepe-desk-green'],1);assert(summary.discoveredModelIds.includes('gift-pepe-desk-green'));assert.equal(summary.families.find(i=>i.familyId==='pepe-keycap').ownedModels,1);
   const page=await f.ok('sender','/instances?familyId=pepe-keycap&tier=common&sort=rarity');assert.equal(page.instances[0].id,id);assert.equal((await f.ok('sender','/instances?duplicate=1')).total,209);assert.equal((await f.ok('sender','/instances/'+id)).instance.is_new,true);assert((await f.ok('sender','/instances/'+id+'/seen',{expectedOwnershipRevision:0})).acknowledged);assert.equal((await f.ok('sender','/instances?arrival=1&familyId=pepe-keycap')).total,0);

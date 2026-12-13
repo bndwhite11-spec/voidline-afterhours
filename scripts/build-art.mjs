@@ -75,7 +75,7 @@ for(const id of ids){
  const definition=COSMETICS.find(row=>row.id===id)||BADGE_DEFINITIONS.find(row=>row.id===id);
  const collectionFamilyId=definition?.collectionFamilyId||a.familyId;
  const familyName=collectionFamilyId==='copium-cartridge'?'Copium Cartridges':collectibleFamilies[collectionFamilyId]?.name;
- const discovery={acquisition:definition?.requirement||definition?.acquisition||'',editionLabel:definition?.editionLabel||'',collectionFamilyId,familyName,weight:collectibleModels[id]?.weight};
+ const discovery={...(definition?.theme?{theme:definition.theme,occasion:definition.occasion}:{}),acquisition:definition?.requirement||definition?.acquisition||'',editionLabel:definition?.editionLabel||'',collectionFamilyId,familyName,weight:collectibleModels[id]?.weight};
  Object.assign(record,discovery);
  manifest.items.push(record);client[id]={id,...discovery,assetKind:record.assetKind,...(record.archivedSource?{archivedSource:{creator:record.archivedSource.creator,sourceURL:record.archivedSource.sourceURL,license:record.archivedSource.license}}:{}),...(a.edition?{edition:a.edition}:{}),reference,name:a.name,type:a.type,series:a.series,material:a.material,alt:a.alt,...(layered?{acquisitionPolicy:a.acquisitionPolicy,familyId:a.familyId,tier:a.tier,backdrop:a.backdrop,motif:a.motif,description:a.description,artRevision:a.artRevision,miniURL:variants.mini.url}:{motion:a.motion}),cardURL:variants.card.url,detailURL:variants.detail.url,silhouetteURL:variants.silhouette.url,detailBytes:variants.detail.bytes,detailSHA256:variants.detail.sha256,...(web?{sourceArt:web}:layered?{}:{mini:a.mini})};
 }

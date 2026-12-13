@@ -113,6 +113,34 @@
       "when": 1795422986097,
       "tag": "0015_verified_login_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797163710645,
+      "tag": "0016_family_stamps",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797163713444,
+      "tag": "0017_personal_gifts",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797163715878,
+      "tag": "0018_profile_scenes",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797163718618,
+      "tag": "0019_afterhours_edition",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import {editionFourFamilies} from './edition-four-families.mjs';
 import {emblemPresentations} from './emblem-presentations.mjs';
 /** Catalog identity shared by account and receipt projections. Keep this module independent of the Worker. */
 import {collectibleModels,collectibleFamilies} from './models.mjs';
@@ -35,9 +36,14 @@ export function collectibleDisplay(id,legacy){
  };
 }
 
+function discoveryTags(familyId){
+ const family=editionFourFamilies.find(f=>f.id===familyId);
+ return family?{theme:family.theme,occasion:family.occasion}:{};
+}
+
 export function capsuleCatalogItems(){
  return models.map(model=>({
-  ...collectibleDisplay(model.id),type:'gift',category:'gifts',series:familyName(model.familyId),
-  finish:model.material,price:0,acquisition:'Earn a Choice Capsule or receive an existing copy by transfer.'
+  ...collectibleDisplay(model.id),...discoveryTags(model.familyId),type:'gift',category:'gifts',series:familyName(model.familyId),
+  finish:model.material,price:0,acquisition:'Open an eligible Choice Capsule, choose with family stamps or receive an owned copy.'
  }));
 }

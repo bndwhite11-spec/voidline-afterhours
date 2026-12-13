@@ -11,7 +11,7 @@
     const {app,esc} = host;
     const $ = selector => document.querySelector(selector);
     let filters = {mode:'models',family:'',tier:'',sort:'family',offset:0};
-    let state = null, pending = new Map(), busy = new Set(), screen = null, serial = 0, pageSeq = 0, playback = null, timer = null, audio = null, soundOpted = false;
+    let state = null, pending = new Map(), busy = new Set(), screen = null, serial = 0, pageSeq = 0, playback = null, timer = null, soundOpted = false;
     let surface='library';
     let dirtyPage=false, capsuleOffset=0, returnFocus = null, savedTop = 0, soundOwner = '', lastPage = null;
     const announced = new Set();
@@ -37,29 +37,21 @@
       soundOwner=id();soundOpted=false;
       try{soundOpted=localStorage.getItem(preferenceKey())==='1';}catch{}
     }
-    function stopSound(){if(audio){audio.close?.().catch(()=>{});audio=null;}}
-    function primeSound(){
-      stopSound();
-      if(!soundOpted || reduced() || document.hidden)return;
-      try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){audio=new Audio();audio.resume().catch(()=>{});}}catch{}
-    }
-    function chime(){
-      if(!soundOpted||!audio||audio.state!=='running'||document.hidden||reduced())return;
-      try{const at=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain();osc.type='sine';osc.frequency.setValueAtTime(410,at);osc.frequency.exponentialRampToValueAtTime(230,at+.12);gain.gain.setValueAtTime(.025,at);gain.gain.exponentialRampToValueAtTime(.0001,at+.14);osc.connect(gain);gain.connect(audio.destination);osc.start(at);osc.stop(at+.15);}catch{}
-    }
+    function stopSound(){window.VoidlineCapsuleStage?.stop?.();}
+    function primeSound(){if(soundOpted&&!document.hidden&&!reduced())window.VoidlineCapsuleStage?.prime?.();}
     function refreshWhenClosed(){
       if(!dirtyPage||!host.active()||!id()||document.getElementById('home-dialog')?.open)return;
       dirtyPage=false;void open({force:true});
     }
     function stopAnimation() {
       if(timer!==null){clearTimeout(timer);timer=null;}
-      if(playback){playback.abort.abort();playback.player?.stop?.();stageArt()?.stop?.(playback.stage);playback=null;}
+      if(playback){clearTimeout(playback.slow);playback.abort.abort();playback.player?.stop?.();stageArt()?.stop?.(playback.stage);playback=null;}
     }
     function close() {
       serial++;screen=null;stopAnimation();stopSound();
     }
     function reset(){
-      close();pageSeq++;surface='library';state=null;lastPage=null;pending=new Map();busy=new Set();announced.clear();soundOwner='';soundOpted=false;dirtyPage=false;capsuleOffset=0;returnFocus=null;savedTop=0;
+      stamps=null;stampRead++;checkBusy=false;close();pageSeq++;surface='library';state=null;lastPage=null;pending=new Map();busy=new Set();announced.clear();soundOwner='';soundOpted=false;dirtyPage=false;capsuleOffset=0;returnFocus=null;savedTop=0;
       filters={mode:'models',family:'',tier:'',sort:'family',offset:0};
     }
     function visible(s) {return screen===s && s.valid() && s.node.isConnected && app.state.dialogGeneration===s.ticket;}
@@ -97,8 +89,177 @@
       const copyId=copy?.id||'', count=host.summary()?.modelCounts?.[item.id]||0;
       const attrs='data-model="'+esc(item.id)+'" '+(copy?'data-copy="'+esc(copyId)+'"':'');
       const edition=host.edition?.(item)||(item.acquisitionPolicy==='capsule-only'||item.familyId?'Capsule edition':'Free edition');
-      const label=copy ? (copy.pending_transfer_id?'Transfer pending':copy.is_new?'New arrival':'Owned copy') : describeCopies(count);
-      return '<article class="cl-tile"><button class="cl-tile-open" data-cl="inspect" '+attrs+' aria-label="'+esc('Inspect '+item.name+(copy?' copy '+reference(copyId):''))+'">'+artStage(item)+'<span class="cl-tile-info"><span class="cl-kicker">'+esc(edition+(item.tier?' · '+item.tier:''))+'</span><strong>'+esc(item.modelName||item.name)+'</strong><small>'+esc(label)+(copy?' · '+esc(reference(copyId)):'')+'</small></span></button></article>';
+      const grouped=!copy&&filters.mode!=='models';
+      const label=copy ? (copy.pending_transfer_id?'Transfer pending':copy.is_new?'New arrival':'Owned copy') : (count?describeCopies(count)+(host.summary()?.arrivalModelIds?.includes(item.id)?' · New arrival':''):host.summary()?.discoveredModelIds?.includes(item.id)?'Discovered · No copies now':'Undiscovered');
+      return '<article class="cl-tile"><button class="cl-tile-open" data-cl="'+(grouped?'copies':'inspect')+'" '+attrs+' aria-label="'+esc('Inspect '+item.name+(copy?' copy '+reference(copyId):''))+'">'+artStage(item)+'<span class="cl-tile-info"><span class="cl-kicker">'+esc(edition+(item.tier?' · '+item.tier:''))+'</span><strong>'+esc(item.modelName||item.name)+'</strong><small>'+esc(label)+(copy?' · '+esc(reference(copyId)):'')+'</small></span></button></article>';
+    }
+    // The choice catalogue is independently versioned. Never use a capsule's
+    // table or local presentation metadata to compute a price or balance.
+    let stamps=null,stampRead=0,checkBusy=false;
+    const priceFamily=familyId=>stamps?.families?.find(f=>f.id===familyId);
+    const price=(family,modelId)=>family?.models?.find(m=>m.id===modelId);
+    const stampCount=n=>n+' stamp'+(n===1?'':'s');
+    function stampProgress(f,includeButton=true){
+      if(!f)return '';
+      const m=price(f,f.targetId),left=m?Math.max(0,m.cost-f.balance):0;
+      return '<div class="cl-target">'+(m?'<span class="cl-mini">'+host.art(m.id)+'</span><span><b>'+esc(m.name)+'</b><small>'+esc(f.balance+' of '+stampCount(m.cost))+' · '+esc(left?'Save '+left+' more':'Ready to choose')+'</small></span>':'<strong>'+esc(stampCount(f.balance))+'</strong>')+
+        (includeButton?button('choices','Choose a gift','data-family="'+esc(f.id)+'"'):'')+'</div>';
+    }
+    function applyStamps(data){
+      if(!data?.stamps)return;
+      stampRead++;stamps=data.stamps;
+      for(const node of document.querySelectorAll('[data-cl-balance]'))node.innerHTML=stampProgress(priceFamily(node.dataset.clBalance));
+      if(document.querySelector('[data-cl-wallet]'))document.querySelector('[data-cl-wallet]').innerHTML=wallet();
+    }
+    async function prime(){
+      if(!id()||!online())return;
+      const serial=++stampRead,valid=accountGuard();
+      try{
+        const data=await app.request('/api/capsules/stamps');
+        if(serial===stampRead&&valid())applyStamps(data);
+      }catch{/* Discover remains usable even when the earning service is down. */}
+    }
+    function wallet(){
+      if(!stamps)return '';
+      return '<div class="cl-drawer"><header><h3>Family stamps</h3>'+button('history','Stamp history')+'</header>'+
+        '<p>Every earned capsule gives one stamp for the family you open. Save stamps to choose a model. They never expire or change your odds.</p>'+
+        (stamps.historical?.length?'<aside class="cl-credit" role="status"><b>Credit for earlier openings</b><p>'+stamps.historical.map(h=>esc((priceFamily(h.familyId)?.name||host.familyName(h.familyId))+' · +'+stampCount(h.count))).join(' · ')+'</p>'+button('credit-ack','Got it')+'</aside>':'')+
+        '<div class="cl-wallet">'+stamps.families.map(f=>'<article><h4>'+esc(f.name)+'</h4>'+stampProgress(f)+'</article>').join('')+'</div></div>';
+    }
+    function historical(s,data,offset){
+      const page=data.page||{},size=page.limit||30;
+      s.node.innerHTML='<p class="cl-count">Credits stay with the person who opened the capsule, even after a transfer.</p><ul class="cl-ledger">'+
+        (data.history||[]).map(r=>'<li><span class="cl-mini">'+host.art(r.modelId)+'</span><div><b>'+esc(host.model(r.modelId)?.name||price(priceFamily(r.familyId),r.modelId)?.name||'Earlier model')+'</b><small>'+esc(host.familyName(r.familyId))+' · '+esc(r.source==='choice'?'Chosen with stamps':'Capsule opened')+'</small><small>'+esc(date(r.at))+' · Copy '+esc(reference(r.instanceId))+'</small></div><strong>'+esc((r.amount>0?'+':'')+r.amount)+'</strong></li>').join('')+'</ul>'+
+        (!data.history?.length?'<p>No activity yet. Open an earned capsule to collect your first stamp.</p>':'')+
+        '<div class="cl-actions">'+(offset?button('history','Previous','data-offset="'+Math.max(0,offset-size)+'"'):'')+(page.hasMore?button('history','Next','data-offset="'+(offset+size)+'"'):'')+'</div>';
+    }
+    const choiceKey=familyId=>'voidline.choice.pending.v1.'+id()+'.'+familyId;
+    function saveChoice(familyId,hint){
+      const name=choiceKey(familyId);
+      if(hint)pending.set(name,hint);else pending.delete(name);
+      try{if(hint)localStorage.setItem(name,JSON.stringify(hint));else localStorage.removeItem(name);}catch{}
+    }
+    function pendingChoice(familyId){
+      const name=choiceKey(familyId);
+      try{
+        const value=JSON.parse(localStorage.getItem(name)||'null');
+        if(value?.familyId===familyId&&typeof value.modelId==='string'&&typeof value.clientId==='string')return value;
+      }catch{}
+      return pending.get(name);
+    }
+    function modelStatus(m){
+      return m.copies>0?describeCopies(m.copies)+(m.reserved?' · '+m.reserved+' reserved':''):m.discovered?'Discovered · No copies now':'Undiscovered';
+    }
+    function drawChoices(s,message=''){
+      const f=priceFamily(s.familyId);
+      if(!f){s.node.innerHTML='<p role="status">This family is unavailable in the stamp catalogue. Your balance and target have not changed.</p>';return;}
+      const pending=pendingChoice(f.id),completion=f.completion;
+      const rows=f.models.filter(m=>!s.onlyNew||!m.discovered);
+      s.node.innerHTML='<section class="cl-stamps"><h3>'+esc(f.name)+'</h3>'+stampProgress(f,false)+
+        '<p class="cl-count">Choose any model at its listed cost. A target is a free reminder. It never reserves a copy or changes capsule odds.</p>'+
+        (pending?'<p class="cl-credit">A previous choice needs confirmation. '+button('retry-choice','Check previous choice')+'</p>':'')+
+        (completion?.modelIds?.length?'<details><summary>Family finish · '+(completion.earned?'Unlocked':completion.modelIds.filter(m=>price(f,m)?.discovered).length+' of '+completion.modelIds.length+' discovered')+'</summary><p>Discover each of these capsule models once to unlock a permanent profile finish. Free editions are separate.</p><ul>'+completion.modelIds.map(modelId=>'<li>'+esc(price(f,modelId)?.name||host.model(modelId)?.name||'Earlier model')+(price(f,modelId)?.discovered?' · Discovered':'')+'</li>').join('')+'</ul></details>':'')+
+        '<label class="cl-sound"><input type="checkbox" data-cl-new-only '+(s.onlyNew?'checked':'')+'> Undiscovered only</label>'+
+        '<p data-cl-error role="alert">'+esc(message)+'</p><p data-cl-status role="status"></p><div class="cl-choice-list">'+
+        (rows.map(m=>'<article><button class="cl-price-art" type="button" data-cl="sample-choice" data-model="'+esc(m.id)+'" aria-label="Preview '+esc(m.name)+'">'+artStage(m)+'</button>'+
+          '<div><strong>'+esc(m.name)+'</strong><small>'+esc(m.tier)+' · '+esc(stampCount(m.cost))+'</small><small>'+esc(modelStatus(m))+'</small><div class="cl-actions">'+
+          button('target',m.id===f.targetId?'Clear target':'Set target','data-model="'+esc(m.id)+'" aria-pressed="'+(m.id===f.targetId)+'"')+
+          button('review-choice','Choose with stamps','data-model="'+esc(m.id)+'" '+(pending?'disabled':''),m.cost<=f.balance)+'</div></div></article>').join('')||'<p>All models discovered. Clear the filter to choose another copy.</p>')+'</div></section>';
+    }
+    function reviewChoice(s,modelId,message=''){
+      const f=priceFamily(s.familyId),m=price(f,modelId);
+      if(!m)return drawChoices(s,'This model is no longer listed. No stamps were used.');
+      const left=f.balance-m.cost;
+      s.review={clientId:crypto.randomUUID(),familyId:f.id,modelId:m.id,version:stamps.version,balance:f.balance};
+      s.node.innerHTML='<div class="cl-result">'+artStage(m,true)+'<div><span class="cl-kicker">'+esc(f.name)+' · '+esc(m.tier)+'</span><h3>'+esc(m.name)+'</h3><p>You’re choosing this exact model. There is no random draw.</p>'+
+        '<dl class="cl-metadata">'+line('Balance',stampCount(f.balance))+line('Cost',stampCount(m.cost))+line(left>=0?'After choice':'Still needed',stampCount(Math.abs(left)))+'</dl>'+
+        '<p data-cl-error role="alert">'+esc(message)+'</p><p data-cl-status role="status"></p>'+
+        '<div class="cl-actions">'+button('choose','Choose this gift',left<0||!online()?'disabled':'',true)+button('choices-back','Back to models')+'</div></div></div>';
+    }
+    async function showStamps(familyId,modelId,offset=0){
+      const s=shell(familyId?'Choose a gift':'Stamp history',familyId?'Stamp catalogue · One exact model':'Earnings and spending on this account');
+      if(!s)return;
+      s.familyId=familyId;
+      s.node.innerHTML='<p role="status">Checking your stamps…</p>';
+      try{
+        const data=await app.request('/api/capsules/stamps?offset='+offset);
+        if(!visible(s))return;
+        applyStamps(data);
+        if(!familyId)return historical(s,data,offset);
+        if(modelId&&!pendingChoice(familyId))reviewChoice(s,modelId);
+        else drawChoices(s);
+      }catch(error){
+        if(visible(s))s.node.innerHTML='<p role="alert">'+esc(error.message)+'</p>'+button(familyId?'choices':'history','Retry','data-family="'+esc(familyId||'')+'" data-model="'+esc(modelId||'')+'" data-offset="'+offset+'"');
+      }
+    }
+    async function choose(s,retry){
+      if(s.posting||!online())return;
+      const f=s.familyId,existing=pendingChoice(f),review=retry?existing:s.review;
+      if(!review||(!retry&&existing&&review.clientId!==existing.clientId))return drawChoices(s,'Review your previous request before choosing again.');
+      const valid=accountGuard();s.posting=true;
+      saveChoice(f,review);s.node.innerHTML='<p role="status">Confirming your choice…</p>';
+      try{
+        const data=await app.request('/api/capsules/stamps/choose',review);
+        if(!valid())return;
+        const award=data.choice;
+        if(!award?.instanceId||award.modelId!==review.modelId||award.familyId!==review.familyId)throw Error('This receipt could not be verified.');
+        if(pendingChoice(f)?.clientId===review.clientId)saveChoice(f,null);
+        applyStamps(data);host.invalidate();dirtyPage=true;
+        if(!visible(s)){refreshWhenClosed();return;}
+        const family=priceFamily(f),m=price(family,award.modelId)||host.model(award.modelId);
+        s.node.innerHTML='<div class="cl-result">'+artStage(m,true)+'<div><p class="cl-kicker">Chosen with stamps</p><h3>'+esc(m.name)+'</h3><p role="status">'+esc(stampCount(award.cost))+' spent · '+esc(stampCount(family.balance))+' remaining</p><p>Copy '+esc(reference(award.instanceId))+'</p><div class="cl-actions">'+button('view-choice','Inspect copy','',true)+button('choices-back','Back to models')+'</div><p role="alert" data-cl-error></p></div></div>';
+        s.choice=award;
+      }catch(error){
+        if(!valid())return;
+        if(error.code==='review_changed'){
+          if(pendingChoice(f)?.clientId===review.clientId)saveChoice(f,null);
+          if(!visible(s))return;
+          try{
+            const updated=await app.request('/api/capsules/stamps');
+            if(visible(s)){applyStamps(updated);reviewChoice(s,review.modelId,'Your balance or the catalogue changed. Review the updated choice and confirm again.');}
+          }catch{if(visible(s))s.node.innerHTML='<p role="alert">Couldn’t refresh the review. No stamps were spent.</p>'+button('choices','Refresh choice','data-family="'+esc(f)+'" data-model="'+esc(review.modelId)+'"');}
+        }else if(visible(s)){
+          s.node.innerHTML='<p role="alert">Couldn’t confirm the choice. Check this same request before choosing again.</p>'+button('retry-choice','Check previous choice');
+        }
+      }finally{s.posting=false;}
+    }
+    async function setTarget(s,modelId,b){
+      if(s.posting||!online())return;
+      const valid=accountGuard(),familyId=s.familyId,model=priceFamily(familyId).targetId===modelId?null:modelId;
+      s.posting=true;b.disabled=true;status(s,'Saving your target…');
+      try{
+        const result=await app.request('/api/capsules/stamps/target',{familyId,modelId:model});
+        if(!valid())return;
+        applyStamps(result);
+        if(visible(s)){drawChoices(s);status(s,model?'Target saved.':'Target cleared.');
+          [...s.node.querySelectorAll('[data-cl="target"]')].find(el=>el.dataset.model===modelId)?.focus({preventScroll:true});}
+      }finally{s.posting=false;if(visible(s)&&b.isConnected){b.disabled=false;status(s,'');}}
+    }
+    function aggregateCopies(){
+      const sum=host.summary()||{};
+      if(!Array.isArray(sum.arrivalModelIds))return null;
+      const when=filters.sort==='oldest'?sum.oldestByModel:sum.latestByModel;
+      const rows=currentModels().filter(item=>{
+        const count=sum.modelCounts[item.id];
+        return count>0&&(filters.mode!=='arrivals'||sum.arrivalModelIds.includes(item.id))&&(filters.mode!=='duplicates'||count>1);
+      });
+      if(['oldest','recent'].includes(filters.sort))rows.sort((a,b)=>((when?.[a.id]||0)-(when?.[b.id]||0))*(filters.sort==='oldest'?1:-1));
+      return rows;
+    }
+    async function copies(modelId,offset=0){
+      const m=host.model(modelId);
+      const s=shell(m?.name||'Owned copies','Choose a copy to see its details, display it or send it as a gift.');
+      if(!s)return;
+      s.node.innerHTML='<p role="status">Checking copies…</p>';
+      const link=(label,n)=>button('copies',label,'data-model="'+esc(modelId)+'" data-offset="'+n+'"');
+      try{
+        const result=await app.request('/api/cosmetics/instances?catalogId='+encodeURIComponent(modelId)+'&sort=recent&offset='+offset);
+        if(!visible(s))return;
+        const rows=result.instances||[];
+        s.node.innerHTML='<ul class="cl-ledger">'+rows.map(row=>'<li><div><b>'+esc(host.originLabel?.(row.origin_kind)||'Acquired')+(row.sender_username?' · @'+esc(row.sender_username):'')+'</b><small>'+esc(date(row.acquired_at??row.created_at))+' · Copy '+esc(reference(row.id))+'</small><small>'+esc(row.pending_transfer_id?'Reserved · Awaiting acceptance':row.is_new?'New arrival · Available':'Available')+'</small></div>'+
+          button('copy','Inspect','data-model="'+esc(modelId)+'" data-copy="'+esc(row.id)+'" data-offset="'+offset+'"')+'</li>').join('')+'</ul>'+
+          (!rows.length?'<p>No copies here. Ownership may have changed.</p>':'')+'<div class="cl-actions">'+(offset?link('Previous',Math.max(0,offset-30)):'')+(result.total>offset+30?link('Next',offset+30):'')+'</div><p data-cl-error role="alert"></p>';
+      }catch(error){if(visible(s))s.node.innerHTML='<p role="alert">'+esc(error.message)+'</p>'+link('Retry',offset);}
     }
     function capsuleRows(){
       if(!state)return '';
@@ -109,8 +270,13 @@
       let progress='';
       if(p?.qualifyingAction){
         const required=Number(p.required)||3,days=Math.min(required,Math.max(0,Number(p.days)||0));
-        progress='<div class="cl-progress"><b>Weekly participation</b><span>'+days+' of '+esc(required)+' UTC days</span><progress value="'+days+'" max="'+required+'" aria-label="Qualifying days this week"></progress><small>'+esc(p.qualifyingAction)+' Next week starts '+esc(date(p.nextWeek))+'.</small>'+
-          (p.checkInAvailable?(p.checkedInToday?'<small>Today’s participation is recorded.</small>':button('check-in','Check in for today',online()?'':'disabled',true)):'')+'</div>';
+        const weekly=ready.find(c=>c.source==='weekly'&&c.earnedAt>=p.weekStart),counted=(p.dates||[]).map(d=>new Date(d+'T00:00:00Z').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}));
+        progress='<div class="cl-progress"><b>Weekly participation</b><span>'+days+' of '+esc(required)+' days completed</span><div class="cl-days" aria-hidden="true">'+Array.from({length:required},(_,i)=>'<span class="'+(i<days?'counted':'')+'">'+(i<days?'✓':'○')+'</span>').join('')+'</div>'+
+          (counted.length?'<small>Counted in UTC · '+esc(counted.join(', '))+'</small>':'')+
+          '<small>'+esc(p.checkedInToday?'Today’s participation is recorded.':'Today has not been counted.')+' Next reset · '+esc(date(p.nextWeek))+' (local).</small>'+
+          '<details><summary>What counts?</summary><p>'+esc(p.qualifyingAction)+' One eligible action counts the day. Extra messages do not speed up progress. Choose any three days in the same UTC week.</p></details>'+
+          (weekly&&days>=required?button('capsule','Open your earned capsule','data-id="'+esc(weekly.id)+'"',true):
+          p.checkInAvailable&&!p.checkedInToday&&days<required?button('check-in','Check in for today',online()?'':'disabled',true):'')+'<p data-cl-check role="status"></p></div>';
         const milestone=p.milestone;
         if(milestone?.available||milestone?.earned){
           const model=host.model(milestone.modelId);
@@ -120,7 +286,7 @@
       }
       const canReconcile=state.issuingEnabled!==false && state.welcomeEligible;
       const closed=rows.filter(c=>c.openedAt),hasPages=state.page?.total>50;
-      return '<section class="cl-drawer"><header><div><h3>Choice Capsules</h3><p>'+ready.length+' unopened'+(hasPages?' on this page':'')+' · Choose a family to receive one collectible.</p></div>'+ (canReconcile?button('reconcile','Claim welcome capsule',online()?'':'disabled',true):'')+'</header>'+progress+(ready.length?'<ul class="cl-capsules">'+ready.map(card).join('')+'</ul>':'')+(closed.length?'<details '+(closed.some(c=>!c.acknowledgedAt)?'open':'')+'><summary>Previous openings ('+closed.length+')</summary><ul class="cl-capsules">'+closed.map(card).join('')+'</ul></details>':'')+(hasPages?'<div class="vc-pagination">'+button('caps-prev','Previous capsules',capsuleOffset>0?'':'disabled')+'<span>'+esc(capsuleOffset+1)+'–'+esc(Math.min(capsuleOffset+50,state.page.total))+' of '+esc(state.page.total)+'</span>'+button('caps-next','Older capsules',state.page.hasMore?'':'disabled')+'</div>':'')+(state.issuingEnabled===false?'<p class="cl-notice">New capsule awards are temporarily paused.</p>':'')+'</section>';
+      return '<section class="cl-drawer"><header><div><h3>Choice Capsules</h3><p>'+ready.length+' unopened'+(hasPages?' on this page':'')+' · Choose a family to receive one collectible.</p></div>'+ (canReconcile?button('reconcile','Claim welcome capsule',online()?'':'disabled',true):'')+'</header>'+progress+(ready.length?'<ul class="cl-capsules">'+ready.map(card).join('')+'</ul>':'')+(closed.length?'<details '+(closed.some(c=>!c.acknowledgedAt)?'open':'')+'><summary>Previous openings ('+closed.length+')</summary><ul class="cl-capsules">'+closed.map(card).join('')+'</ul></details>':'')+(hasPages?'<div class="vc-pagination">'+button('caps-prev','Previous capsules',capsuleOffset>0?'':'disabled')+'<span>'+esc(capsuleOffset+1)+'–'+esc(Math.min(capsuleOffset+50,state.page.total))+' of '+esc(state.page.total)+'</span>'+button('caps-next','Older capsules',state.page.hasMore?'':'disabled')+'</div>':'')+(state.issuingEnabled===false?'<p class="cl-notice">New capsule awards are temporarily paused.</p>':'')+'</section><div data-cl-wallet>'+wallet()+'</div>';
     }
     function allItems(){return host.items().filter(item=>item.type==='gift');}
     const familyKey=item=>item.familyId||item.collectionFamilyId||(item.series==='Copium Cartridges'||item.id==='gift-copium-cartridge'?'copium-cartridge':'legacy');
@@ -147,7 +313,7 @@
       }else for(const item of items)add(item,null);
       if(!groups.size){
         const hint=filters.mode==='owned'&&!filters.family&&!filters.tier?'Find a free design in Discover, open an earned capsule, or accept a gift.':'Try another family or view.';
-        return '<div class="vc-empty"><h3>'+({owned:'No copies here yet',arrivals:'No new arrivals',duplicates:'No duplicates yet',models:'No matching models'})[filters.mode]+'</h3><p>'+hint+'</p></div>';
+        return '<div class="vc-empty"><h3>'+({owned:'No copies here yet',arrivals:'No new arrivals',duplicates:'No duplicates yet',models:'No matching models'})[filters.mode]+'</h3><p>'+hint+'</p><div class="cl-actions">'+button('clear','Clear filters')+'<button class="vh-secondary" data-vc-action="discover-free">Discover free gifts</button><button class="vh-secondary" data-vc-action="section" data-section="collector">View earning progress</button></div></div>';
       }
       return [...groups].map(([family,cards])=>{
         const info=sum.families?.find(f=>f.familyId===family);
@@ -189,13 +355,14 @@
       try{
         const [caps,results]=await Promise.all([
           surface==='copies'?null:app.request('/api/capsules'+(capsuleOffset?'?offset='+capsuleOffset:'')),
-          surface==='earn'||filters.mode==='models'?null:app.request(query()),
+          surface==='earn'||filters.mode==='models'||Array.isArray(host.summary()?.arrivalModelIds)?null:app.request(query()),
           surface==='earn'?null:host.refresh(force)
         ]);
         if(!valid()||seq!==pageSeq||!host.active()||app.state.dialogGeneration!==page)return;
-        if(caps)state=caps;
-        const pages=results?.total>30?'<div class="vc-pagination">'+button('prev','Previous',filters.offset>0?'':'disabled')+'<span>'+esc(filters.offset+1)+'–'+esc(Math.min(filters.offset+30,results.total))+' of '+esc(results.total)+'</span>'+button('next','Next',filters.offset+30<results.total?'':'disabled')+'</div>':'';
-        lastPage=(surface==='copies'?'':capsuleRows())+(surface==='earn'?'':tools()+familiesHTML(currentModels(),results?.instances)+pages+sharing())+collectionLinks();
+        if(caps){state=caps;applyStamps(caps);}
+        const grouped=surface!=='earn'&&filters.mode!=='models'?aggregateCopies():null;
+        const pages=!grouped&&results?.total>30?'<div class="vc-pagination">'+button('prev','Previous',filters.offset>0?'':'disabled')+'<span>'+esc(filters.offset+1)+'–'+esc(Math.min(filters.offset+30,results.total))+' of '+esc(results.total)+'</span>'+button('next','Next',filters.offset+30<results.total?'':'disabled')+'</div>':'';
+        lastPage=(surface==='copies'?'':capsuleRows())+(surface==='earn'?'':tools()+familiesHTML(grouped||currentModels(),grouped?null:results?.instances)+pages+sharing())+collectionLinks();
         host.page(lastPage);
         const container=document.getElementById('home-main');if(container){container.scrollTop=savedTop;if(returnFocus){const n=[...container.querySelectorAll('[data-cl]')].find(b=>returnFocus.every(([k,v])=>b.dataset[k]===v));n?.focus?.({preventScroll:true});}}returnFocus=null;
       }catch(error){if(valid()&&seq===pageSeq&&host.active()){host.page('<p class="cl-notice" role="alert">'+esc(error.message||'Your collection could not load.')+'</p>'+button('reload','Try again'));}}
@@ -203,8 +370,8 @@
     function remember(b){savedTop=document.getElementById('home-main')?.scrollTop||0;returnFocus=Object.entries(b.dataset).filter(([k])=>['cl','id','model','copy'].includes(k));}
     function rememberFilter(){savedTop=0;returnFocus=null;filters.offset=0;}
     function status(s,message){const node=s.node.querySelector('[data-cl-status]');if(node)node.textContent=message;}
-    function capsuleArt(container,open=false){
-      const obj=window.VoidlineCapsuleStage?.create?.(document);
+    function capsuleArt(container,familyId,open=false){
+      const obj=window.VoidlineCapsuleStage?.create?.(document,familyId);
       if(obj){if(open)obj.classList.add('is-open');container.replaceChildren(obj);}
     }
     function choiceFamily(family,selected,locked){
@@ -225,9 +392,9 @@
       const total=family.models.reduce((n,m)=>n+m.weight,0);
       body.innerHTML='<div class="cl-choice-stage" data-cl-packing></div><div class="cl-choice"><b>'+esc(data.capsule.source==='weekly'?'Weekly capsule':'Welcome capsule')+'</b>'+
         (families.length>1?'<fieldset class="cl-family-choices"><legend>Choose a family</legend>'+families.map(f=>choiceFamily(f,f.id===family.id,!!hint)).join('')+'</fieldset><p class="cl-choice-note">These are the families available in this capsule. Preview a model below to compare its details.</p>':'<h3>'+esc(family.name)+'</h3>')+
-        '<details open><summary>View contents and odds</summary><p>One model from '+esc(family.name)+' · Table '+esc(family.tableVersion)+'</p><ul class="cl-odds">'+family.models.map(m=>'<li><span>'+host.art(m.id)+'<button type="button" data-cl="preview-contents" data-model="'+esc(m.id)+'">'+esc(m.name)+'</button></span><span>'+esc(m.tier)+' · '+percent(m.weight,total)+'</span></li>').join('')+'</ul></details>'+
-        '<label class="cl-sound"><input type="checkbox" data-cl-sound '+(soundOpted?'checked':'')+'> Play a quiet opening sound</label><p data-cl-status role="status">'+(hint?'A previous request used this family. You can check its result or retry that same request.':'Opening adds one owned copy. Duplicates are possible.')+'</p><p data-cl-error role="alert"></p><div class="cl-actions">'+(hint?button('recover','Check result'):'')+button('open',hint?'Retry same opening':'Open capsule',!online()||!canOpen?'disabled':'',true)+'</div>'+(!canOpen?'<p>New openings are temporarily paused. This capsule is saved.</p>':'')+'</div>';
-      capsuleArt(body.querySelector('[data-cl-packing]'));
+        '<details open><summary>View contents and odds</summary><p>One model from '+esc(family.name)+' · Frozen contents</p><details><summary>Technical details</summary>'+esc(family.tableVersion)+'</details><ul class="cl-odds">'+family.models.map(m=>'<li><span>'+host.art(m.id)+'<button type="button" data-cl="preview-contents" data-model="'+esc(m.id)+'">'+esc(m.name)+'</button></span><span>'+esc(m.tier)+' · '+percent(m.weight,total)+'</span></li>').join('')+'</ul></details>'+
+        '<label class="cl-sound"><input type="checkbox" data-cl-sound '+(soundOpted?'checked':'')+'> Play a quiet opening sound</label><p data-cl-status role="status">'+(hint?'A previous request used this family. You can check its result or retry that same request.':'Opening adds one copy and one family stamp. Duplicates are possible.')+'</p><p data-cl-error role="alert"></p><div class="cl-actions">'+(hint?button('recover','Check result'):'')+button('open',hint?'Retry same opening':'Open capsule',!online()||!canOpen?'disabled':'',true)+'</div>'+(!canOpen?'<p>New openings are temporarily paused. This capsule is saved.</p>':'')+'</div>';
+      capsuleArt(body.querySelector('[data-cl-packing]'),family.id);
     }
     function previewContents(s,modelId){
       const frozen=s.family?.models.find(model=>model.id===modelId);if(!frozen)return;
@@ -255,7 +422,7 @@
       s.node.innerHTML='<p role="status">Checking capsule…</p>';
       try{
         const d=await app.request('/api/capsules/'+encodeURIComponent(capsuleId));if(!visible(s))return;
-        s.data=d;if(d.opening){saveHint(capsuleId,null);return committed(s,d.opening,false);}
+        s.data=d;applyStamps(d);if(d.opening){saveHint(capsuleId,null);return committed(s,d.opening,false);}
         bindFamily(s,opts.family);
       }catch(error){if(visible(s))s.node.innerHTML='<p role="alert">'+esc(error.message||'Capsule unavailable')+'</p>'+button('recover','Check again');}
     }
@@ -263,7 +430,7 @@
       if(!online()){blockError(s,Error('Reconnect to confirm the saved result.'));return;}
       try{
         const d=await app.request('/api/capsules/'+encodeURIComponent(s.capsuleId));if(!visible(s))return;
-        s.data=d;
+        s.data=d;applyStamps(d);
         if(d.opening){saveHint(s.capsuleId,null);host.invalidate();dirtyPage=true;committed(s,d.opening,false,afterSubmit);}
         else bindFamily(s,s.family?.id);
       }catch(error){if(visible(s))s.node.innerHTML='<p role="status">The opening could not be confirmed. Your capsule and original request can be checked later.</p><p data-cl-error role="alert">'+esc(error.message)+'</p>'+button('recover','Check result');}
@@ -278,12 +445,12 @@
       }
       const hint=existing||{familyId:s.family.id,clientId:crypto.randomUUID()},valid=accountGuard(),ownBusy=busy;
       saveHint(cap,hint);ownBusy.add(cap);primeSound();
-      s.node.innerHTML='<p data-cl-status role="status">Opening your capsule…</p><p>You can close this view and return to the same capsule.</p><p data-cl-error role="alert"></p>';
+      s.node.innerHTML='<p data-cl-status role="status">Preparing your gift…</p><p>You can close this view and return to the same capsule.</p><p data-cl-error role="alert"></p>';
       try{
         const result=await app.request('/api/capsules/'+encodeURIComponent(cap)+'/open',hint);
         if(!valid())return;
         if(!result?.opening?.instanceId||result.opening.capsuleId!==cap)throw Error('The saved result could not be verified.');
-        saveHint(cap,null);host.invalidate();dirtyPage=true;if(visible(s))committed(s,result.opening,!result.alreadyOpened,true);else refreshWhenClosed();
+        saveHint(cap,null);applyStamps(result);host.invalidate();dirtyPage=true;if(visible(s))committed(s,result.opening,!result.alreadyOpened,true);else refreshWhenClosed();
       }catch(error){
         if(!valid()||!visible(s))return;
         if(error.code==='opening_paused'){saveHint(cap,null);s.data.openingEnabled=false;bindFamily(s,hint.familyId);blockError(s,error);return;}
@@ -299,26 +466,38 @@
       return {...live,...original,id:o.modelId,name:original.name||live?.name||o.modelId,familyName:original.familyName||live?.familyName||host.familyName(o.familyId)};
     }
     function resultMessage(o){if(!o.currentlyOwned)return 'Historical award · Transferred';if(o.discovery==='first')return 'New model discovered';return o.discovery==='returning'?'Added back to your collection':'Another copy added';}
-    function buttonsForResult(o,m){
-      return (o.currentlyOwned?button('view-copy','View collectible','',true):'')+
+    function buttonsForResult(o,m,retry,waiting){
+      return (o.currentlyOwned?button('view-copy','View collectible','',true)+button('copies','View my copies','data-model="'+esc(o.modelId)+'"')+button('keep','Keep'):'')+
         (o.currentlyOwned&&!o.currentlyReserved?button('display','Display on profile')+button('gift','Gift this copy'):'')+
-        (archivedPoster(m)?'':button('replay','Replay reveal'))+(!o.acknowledgedAt?button('ack','Mark seen'):'');
+        (archivedPoster(m)?'':waiting?button('skip','Skip reveal'):button('replay',retry?'Retry animation':'Replay reveal'))+(!o.acknowledgedAt?button('ack','Mark seen'):'');
     }
-    function finish(s,reason=''){
-      if(!visible(s)||!s.opening)return;const restoreFocus=s.node.contains(document.activeElement);stopAnimation();stopSound();
+    function finish(s,reason='',waiting=false){
+      if(!visible(s)||!s.opening)return;const restoreFocus=s.node.contains(document.activeElement);if(!waiting)stopAnimation();stopSound();
       const o=s.opening,m=resultModel(o);
+      if(s.announce&&!announced.has(o.id)){announced.add(o.id);app.announce(resultMessage(o)+'. '+m.name+'.');}
+      const family=priceFamily(o.familyId),model=price(family,o.modelId);
+      const progress=family?'<div class="cl-credit"><b>+1 '+esc(family.name)+' stamp for this opening</b>'+
+        (family.targetId===o.modelId&&s.announce?'<p>Target found! Keep the target for another copy or '+button('choices','Choose another target','data-family="'+esc(family.id)+'"')+'</p>':'')+
+        stampProgress(family,!(s.announce&&family.targetId===o.modelId))+'</div>':'';
       const metadata=line('Edition','Capsule edition')+line('Backdrop',m.backdrop?.name||'Legacy')+line('Motif',m.motif||'None')+
-        line('Chance in this capsule',percent(o.weight,o.totalWeight))+line('Table',o.tableVersion)+(m.artRevision?line('Artwork revision',m.artRevision):'')+line('Copy',reference(o.instanceId));
+        line('Chance in this capsule',percent(o.weight,o.totalWeight))+line('Copy',reference(o.instanceId));
       const ownership=o.currentlyOwned?(o.currentlyReserved?'Transfer pending · You own this copy until acceptance.':'This copy is in your collection.'):'You received this copy here. It has since left your collection.';
-      s.node.innerHTML='<div class="cl-result" data-cl-state="result" data-instance="'+esc(o.instanceId)+'" data-model="'+esc(o.modelId)+'">'+artStage(m,true)+
+      const html='<div class="cl-result" data-cl-state="result" data-instance="'+esc(o.instanceId)+'" data-model="'+esc(o.modelId)+'">'+artStage(m,true)+
         '<div><p class="cl-kicker">'+esc(resultMessage(o))+'</p><h3>'+esc(m.name)+'</h3><p>'+esc(formatModel(m))+'</p>'+
-        '<p class="cl-result-note">'+esc(ownership)+'</p><div class="cl-actions">'+buttonsForResult(o,m)+'</div>'+
-        (reason?'<p class="cl-note">'+esc(reason)+'</p>':'')+'<dl class="cl-metadata">'+metadata+'</dl><p data-cl-error role="alert"></p></div></div>';
+        '<p class="cl-result-note">'+esc(ownership)+(model?' · '+esc(describeCopies(model.copies)):'')+'</p>'+progress+'<div class="cl-actions">'+buttonsForResult(o,m,/motion (could|was|is unavailable)/.test(reason),waiting)+'</div>'+
+        (reason?'<p role="status" class="cl-note">'+esc(reason)+'</p>':'')+'<dl class="cl-metadata">'+metadata+'</dl><details><summary>Technical details</summary><dl class="cl-metadata">'+line('Table',o.tableVersion)+(m.artRevision?line('Artwork revision',m.artRevision):'')+'</dl></details><p data-cl-error role="alert"></p></div></div>';
+      if(waiting){
+        // The art loader still owns the original connected node until it
+        // settles. Keep the receipt usable and never auto-play a late asset.
+        const preparing=s.node.firstElementChild;preparing.hidden=true;
+        preparing.querySelector('[data-cl="skip"]')?.remove();
+        s.node.insertAdjacentHTML('beforeend',html);
+      }else s.node.innerHTML=html;
       if(restoreFocus)s.node.querySelector('[data-cl="view-copy"],[data-cl="replay"]')?.focus({preventScroll:true});
     }
     function committed(s,o,motion,announce=motion){
       s.opening=o;
-      if(!announced.has(o.id)&&announce){announced.add(o.id);app.announce(resultMessage(o)+'. '+resultModel(o).name+'.');}
+      s.announce=announce;
       if(archivedPoster(resultModel(o))){finish(s,'Original capsule artwork. View the collectible to preview its current animation.');return;}
       if(!motion||reduced()||document.hidden){finish(s);return;}
       reveal(s);
@@ -327,15 +506,18 @@
       if(!visible(s)||!s.opening)return;stopAnimation();
       if(reduced()||document.hidden){finish(s,'Reduced motion uses the resting artwork.');return;}
       const m=resultModel(s.opening),art=stageArt();
-      s.node.innerHTML='<div class="cl-reveal" data-cl-state="committed"><div class="cl-reveal-box" data-cl-packing></div>'+artStage(m,true)+'<p data-cl-status>Preparing '+esc(m.name)+'</p>'+button('skip','Skip reveal')+'</div>';
+      s.node.innerHTML='<div class="cl-reveal" data-cl-state="committed"><div class="cl-reveal-box" data-cl-packing></div>'+artStage(m,true)+'<p data-cl-status role="status">Preparing your gift…</p>'+button('skip','Skip reveal')+'</div>';
       const wrap=s.node.firstElementChild,stage=wrap.querySelector('.cl-object'),packing=wrap.querySelector('[data-cl-packing]');
-      capsuleArt(packing);const run={abort:new AbortController(),stage,player:null};playback=run;
+      wrap.querySelector('.cl-art').setAttribute('aria-hidden','true');
+      capsuleArt(packing,s.opening.familyId);const run={abort:new AbortController(),stage,player:null};playback=run;
       const active=()=>visible(s)&&playback===run&&!run.abort.signal.aborted;
       try{
-        const loaded=await Promise.race([Promise.resolve(art?.prepare?.(stage,m.id,{detail:true,signal:run.abort.signal})),new Promise(done=>{timer=setTimeout(()=>done(null),1000);})]);
-        if(!active())return;clearTimeout(timer);timer=null;
+        run.slow=setTimeout(()=>{if(active()){run.delayed=true;finish(s,'Animation loading… Your gift is saved.',true);}},950);
+        const loaded=await Promise.race([Promise.resolve(art?.prepare?.(stage,m.id,{detail:true,signal:run.abort.signal})),new Promise(done=>{timer=setTimeout(()=>done(null),7500);})]);
+        if(!active())return;clearTimeout(run.slow);clearTimeout(timer);timer=null;
         if(!loaded?.svg){finish(s,'The motion could not load. The saved result is available.');return;}
-        packing.firstElementChild?.classList.add('is-open');wrap.dataset.clState='revealing';status(s,m.name);chime();
+        if(run.delayed){finish(s,'Animation ready. Select Replay reveal to play it.');return;}
+        packing.firstElementChild?.classList.add('is-open');wrap.dataset.clState='revealing';status(s,'Opening…');window.VoidlineCapsuleStage?.intro?.(s.opening.familyId);
         timer=setTimeout(async()=>{
           if(!active())return;
           try{
@@ -344,7 +526,7 @@
             if(!player?.played){finish(s,'Showing the resting artwork.');return;}
             await player.finished;if(active())finish(s);
           }catch{if(active())finish(s,'The motion was interrupted. Your copy is saved.');}
-        },650);
+        },600);
       }catch{if(active())finish(s,'The motion is unavailable. Your copy is saved.');}
     }
     function onVisibility(){
@@ -359,14 +541,50 @@
       if(k==='mode'){filters.mode=b.dataset.mode;if(!modes.some(([m])=>m===filters.mode))return;filters.sort=filters.mode==='models'?'family':'recent';rememberFilter();return open();}
       if(k==='next'||k==='prev'){savedTop=0;filters.offset=Math.max(0,filters.offset+(k==='next'?30:-30));return open();}
       if(k==='reload')return open({force:true});
+      if(k==='clear'){filters.family='';filters.tier='';filters.mode=surface==='copies'?'owned':'models';rememberFilter();return open();}
+      if(k==='copies'){remember(b);return copies(b.dataset.model,Number(b.dataset.offset)||0);}
+      if(k==='copy')return host.inspect(b.dataset.model,b.dataset.copy,()=>copies(b.dataset.model,Number(b.dataset.offset)||0));
+      if(k==='choices'||k==='history')return showStamps(b.dataset.family,b.dataset.model,Number(b.dataset.offset)||0);
+      if(k==='credit-ack'){
+        const valid=accountGuard();b.disabled=true;
+        try{const response=await app.request('/api/capsules/stamps/ack',{});if(valid())applyStamps(response);}
+        finally{if(b.isConnected)b.disabled=false;}return;
+      }
       if(k==='reconcile'||k==='check-in'){
-        if(!online())return app.announce('Reconnect to collect an earned capsule.');if(b.disabled)return;b.disabled=true;const valid=accountGuard();
-        try{await app.request(k==='check-in'?'/api/capsules/check-in':'/api/capsules/reconcile',{});if(valid()&&host.active())await open({force:true});}finally{if(b.isConnected)b.disabled=false;}return;
+        if(!online())return app.announce('Reconnect to collect an earned capsule.');
+        if(b.disabled||checkBusy)return;
+        const valid=accountGuard(),check=k==='check-in',note=$('[data-cl-check]');
+        checkBusy=true;b.disabled=true;
+        if(check&&note)note.textContent='Checking today’s progress…';
+        try{
+          const result=await app.request(check?'/api/capsules/check-in':'/api/capsules/reconcile',{});
+          if(valid()&&host.active()){applyStamps(result);await open({force:true});}
+        }catch(error){
+          if(!valid()||!host.active())return;
+          if(!check)throw error;
+          try{
+            const latest=await app.request('/api/capsules');
+            if(!valid()||!host.active())return;
+            if(latest.progress?.checkedInToday)return open({force:true});
+            if(note)note.textContent=error.message+' Try checking in again.';
+          }catch{if(valid()&&note)note.textContent='Couldn’t confirm today’s progress. Reconnect and check again.';}
+        }finally{if(valid())checkBusy=false;if(b.isConnected)b.disabled=false;}return;
       }
       if(k==='caps-prev'||k==='caps-next'){capsuleOffset=Math.max(0,capsuleOffset+(k==='caps-next'?50:-50));return open();}
       if(k==='capsule'){remember(b);return capsule(b.dataset.id);}
       if(k==='inspect'){remember(b);return host.inspect(b.dataset.model,b.dataset.copy,()=>open({force:true}));}
       if(!s||!visible(s))return;
+      if(k==='target')return setTarget(s,b.dataset.model,b);
+      if(k==='review-choice')return reviewChoice(s,b.dataset.model);
+      if(k==='choose'||k==='retry-choice')return choose(s,k==='retry-choice');
+      if(k==='view-choice'&&s.choice)return host.inspect(s.choice.modelId,s.choice.instanceId,()=>showStamps(s.familyId));
+      if(k==='choices-back'){stopAnimation();drawChoices(s);return;}
+      if(k==='sample-choice'){
+        const m=price(priceFamily(s.familyId),b.dataset.model);if(!m)return;
+        s.sample=m.id;s.node.innerHTML='<section class="cl-sample">'+artStage(m,true)+'<h3>'+esc(m.name)+'</h3><p>'+esc(m.tier)+' · '+esc(stampCount(m.cost))+'</p><p data-cl-status role="status"></p><div class="cl-actions">'+button('sample-play','Preview animation')+button('choices-back','Back to models')+'</div></section>';
+        return playSample(s,s.node.querySelector('[data-cl="sample-play"]'));
+      }
+      if(k==='keep'){app.closeDialog?.();return;}
       if(k==='family'&&!readHint(s.capsuleId)&&!busy.has(s.capsuleId)){bindFamily(s,b.dataset.family);s.node.querySelector('[data-family][aria-pressed="true"]')?.focus();return;}
       if(k==='preview-contents')return previewContents(s,b.dataset.model);
       if(k==='sample-play')return playSample(s,b);
@@ -379,10 +597,10 @@
       if(k==='replay'){
         if(!online()){finish(s,'Offline. Reconnect to replay.');return;}
         primeSound();b.disabled=true;
-        try{const data=await app.request('/api/capsules/'+encodeURIComponent(s.capsuleId));if(!visible(s))return;if(!data.opening)throw Error('The saved receipt is unavailable.');s.opening=data.opening;return reveal(s);}
+        try{const data=await app.request('/api/capsules/'+encodeURIComponent(s.capsuleId));if(!visible(s))return;if(!data.opening)throw Error('The saved receipt is unavailable.');applyStamps(data);s.opening=data.opening;return reveal(s);}
         finally{if(b.isConnected)b.disabled=false;}
       }
-      if(k==='ack'&&online()){b.disabled=true;try{const response=await app.request('/api/capsules/'+encodeURIComponent(s.capsuleId)+'/ack',{});if(visible(s)&&response?.opening){dirtyPage=true;committed(s,response.opening,false);}}finally{if(b.isConnected)b.disabled=false;}return;}
+      if(k==='ack'&&online()){b.disabled=true;try{const response=await app.request('/api/capsules/'+encodeURIComponent(s.capsuleId)+'/ack',{});if(visible(s)&&response?.opening){dirtyPage=true;applyStamps(response);committed(s,response.opening,false);}}finally{if(b.isConnected)b.disabled=false;}return;}
       if(k==='view-copy'&&o.currentlyOwned)return host.inspect(o.modelId,o.instanceId,()=>capsule(s.capsuleId));
       if(k==='display'&&o.currentlyOwned&&!o.currentlyReserved)return host.display(o.instanceId);
       if(k==='gift'&&o.currentlyOwned&&!o.currentlyReserved)return host.gift(o.instanceId);
@@ -390,7 +608,10 @@
     document.addEventListener('click',e=>{const b=e.target.closest?.('[data-cl]');if(!b||!id())return;e.preventDefault();act(b).catch(err=>{if(screen&&visible(screen))blockError(screen,err);else app.announce(err.message||'This action could not finish.');});});
     document.addEventListener('change',async e=>{
       const input=e.target;if(!id())return;
-      if(input.matches?.('[data-cl-filter]')&&host.active()){const field=input.dataset.clFilter;if(!online()){input.value=filters[field];app.announce('Reconnect to change these filters.');return;}if(!['tier','sort','family'].includes(field))return;filters[field]=input.value;rememberFilter();await open();return;}
+      if(input.matches?.('[data-cl-filter]')&&host.active()){const field=input.dataset.clFilter;if(!online()){input.value=filters[field];app.announce('Reconnect to change these filters.');return;}if(!['tier','sort','family'].includes(field))return;filters[field]=input.value;if(field==='family'&&filters.family&&!allItems().some(i=>familyKey(i)===filters.family&&i.tier===filters.tier))filters.tier='';rememberFilter();await open();return;}
+      if(input.matches?.('[data-cl-new-only]')&&screen&&visible(screen)){
+        screen.onlyNew=input.checked;drawChoices(screen);screen.node.querySelector('[data-cl-new-only]')?.focus();return;
+      }
       if(input.matches?.('[data-cl-sound]')){soundOpted=input.checked;try{localStorage.setItem(preferenceKey(),soundOpted?'1':'0');}catch{}if(!soundOpted)stopSound();}
       if(input.matches?.('[data-cl-visibility]')&&host.active()){
         const value=input.value,valid=accountGuard();if(!online()){input.value=host.visibility();app.announce('Reconnect to change inventory privacy.');return;}
@@ -403,7 +624,7 @@
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',onVisibility);
     window.addEventListener('voidline:theme',onVisibility);
     window.addEventListener('pagehide',close);
-    return {open,reset,close,leave(){pageSeq++;close();}};
+    return {open,reset,close,prime,stampProgress:familyId=>stampProgress(priceFamily(familyId)),soundHTML(){loadSoundPreference();return '<label class="cl-sound"><input type="checkbox" data-cl-sound '+(soundOpted?'checked':'')+'> Gift sounds on this device</label>'+(window.VoidlineCapsuleStage?.ambientSetting?.()||'');},leave(){pageSeq++;close();}};
   }
   window.VoidCollector=Object.freeze({create});
 })();

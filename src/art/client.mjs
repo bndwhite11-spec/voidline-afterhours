@@ -1,8 +1,10 @@
+import {shortClip,objectClip} from './performance.mjs';
 import {modelBackdrop} from './backdrop.mjs';
 import {validateLayeredScene} from './layered-format.mjs';
 /** Public illustration renderer and choreography. It has no account APIs. */
 export function installArt(catalog,version=3){
- let serial=0, foreground=null;
+ let serial=0, comparison=null;
+ const foreground=new Set();
  const clipByScene=new WeakMap();
  const cache=new Map(),active=new Map(),mounts=new Set(),generation=new WeakMap(),finalPoses=new WeakMap();
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -164,7 +166,7 @@ export function installArt(catalog,version=3){
  async function mount(container,id,options){return (await prepare(container,id,options)).svg||null;}
  function stop(container){
   if(!container||typeof container!=='object')return;
-  if(foreground===container)foreground=null;
+  foreground.delete(container);
   generation.set(container,(generation.get(container)||0)+1);
   for(const pending of mounts)if(pending.container===container)pending.cancel();
   const record=active.get(container);
@@ -172,7 +174,12 @@ export function installArt(catalog,version=3){
   finalPoses.get(container)?.();
   finalPoses.delete(container);
  }
+ function stopComparison(){
+  const previous=comparison;
+  comparison=null;previous?.abort();
+ }
  function stopAll(){
+  stopComparison();
   for(const host of new Set([...active.keys(),...[...mounts].map(pending=>pending.container)]))stop(host);
   for(const host of document.querySelectorAll?.('[data-va-state="complete"]')||[])stop(host);
  }
@@ -192,23 +199,56 @@ export function installArt(catalog,version=3){
    if(opacity===null)node.removeAttribute('opacity');else node.setAttribute('opacity',opacity);
   };
  }
+ // Mount the (at most three) selected details first. Using the same browser
+ // timeline time preserves each performance's own speed and duration.
+ async function compare(entries,{signal}={}){
+  if(!Array.isArray(entries)||entries.length<2||entries.length>3||reduced()||document.hidden||signal?.aborted)return [];
+  const family=entry=>item(entry?.id)?.collectionFamilyId||item(entry?.id)?.familyId;
+  if(!family(entries[0])||entries.some(entry=>!entry?.container||family(entry)!==family(entries[0])))return [];
+  stopComparison();
+  for(const host of foreground)stop(host);
+  const controller=new AbortController();comparison=controller;
+  const abort=()=>controller.abort();
+  signal?.addEventListener('abort',abort,{once:true});
+  try{
+   await Promise.all(entries.map(({container,id})=>prepare(container,id,{signal:controller.signal})));
+   if(comparison!==controller||controller.signal.aborted||reduced()||document.hidden)return [];
+   const start=document.timeline?.currentTime;
+   const players=await Promise.all(entries.map(({container,id},index)=>preview(container,id,{signal:controller.signal,group:controller,start,silent:index>0})));
+   await Promise.resolve(); // Return after every synchronous WAAPI mount.
+   Promise.allSettled(players.map(player=>player.finished)).then(()=>{
+    signal?.removeEventListener('abort',abort);
+    if(comparison===controller)comparison=null;
+   });
+   return players;
+  }finally{
+   if(controller.signal.aborted||reduced()||document.hidden){
+    signal?.removeEventListener('abort',abort);
+    if(comparison===controller)stopComparison();
+   }
+  }
+ }
  async function preview(container,id,options={}){
   let requestedGeneration;
   const declined=reason=>{
-   if(foreground===container&&requestedGeneration!==undefined&&generation.get(container)===requestedGeneration)foreground=null;
+   if(requestedGeneration!==undefined&&generation.get(container)===requestedGeneration)foreground.delete(container);
    return {played:false,stop:()=>{},reason};
   };
   if(!container||!known(id))return declined('asset-unavailable');
   stop(container);
   if(reduced())return declined('reduced-motion');
   if(document.hidden||options.signal?.aborted)return declined('cancelled');
-  if(foreground&&foreground!==container)stop(foreground);
-  foreground=container;
+  if(!options.group||options.group!==comparison){
+   stopComparison();
+   for(const host of foreground)stop(host);
+  }
+  foreground.add(container);
   const a=catalog[id],g=generation.get(container)||0;
   requestedGeneration=g;
   const {svg,reason}=await prepare(container,id,options);
   if(!svg)return declined(reason);
-  const motion=clipByScene.get(svg)||a.motion;
+  const clip=clipByScene.get(svg)||a.motion;
+  const motion=options.tap?shortClip(a,clip):objectClip(a,clip,svg);
   if(reduced())return declined('reduced-motion');
   if(document.hidden||svg.isConnected===false||(container.contains&&!container.contains(svg))||!signalActive(container,options.signal,g))return declined('cancelled');
   const animations=[],layers=[];
@@ -221,6 +261,7 @@ export function installArt(catalog,version=3){
     const frames=layer.frames.map(frame=>({offset:frame.at,easing:'ease-in-out',transform:`translate(${origin[0]}px,${origin[1]}px) ${transform(frame)} translate(${-origin[0]}px,${-origin[1]}px)`+base,transformOrigin:'0px 0px',transformBox:'view-box',opacity:value(frame,'opacity',restOpacity)}));
     try{
      const animation=node.animate(frames,{duration:motion.duration,easing:'linear',iterations:1,fill:'forwards'});
+     if(Number.isFinite(options.start))animation.startTime=options.start;
      animations.push(animation);layers.push({node,frame:layer.frames.at(-1),origin});
     }catch{}
    }
@@ -228,11 +269,13 @@ export function installArt(catalog,version=3){
   if(!animations.length)return declined('unsupported');
   let resolve;const finished=new Promise(done=>{resolve=done;});
   const record={observer:null,replacementObserver:null,finish};
+  const audio=elapsed=>!options.silent&&a.type==='gift'?window.VoidlineCapsuleStage?.performance?.(a.familyId||a.collectionFamilyId,motion,options.tap,elapsed):null;
+  let quiet=audio(0);
   const owns=()=>active.get(container)===record;
   const stopOwn=()=>{if(owns())stop(container);};
   function finish(state){
    if(!owns())return;
-   active.delete(container);if(foreground===container)foreground=null;
+   active.delete(container);foreground.delete(container);quiet?.();
    record.observer?.disconnect();record.replacementObserver?.disconnect();
    options.signal?.removeEventListener('abort',stopOwn);
    container.classList.remove('va-playing');container.dataset.vaState=state;
@@ -245,17 +288,20 @@ export function installArt(catalog,version=3){
   }
   function seek(fraction){
    if(!owns()||!Number.isFinite(fraction))return;
+   quiet?.();
    const time=motion.duration*Math.min(1,Math.max(0,fraction));
    for(const animation of animations){animation.pause();animation.currentTime=time;}
    container.classList.remove('va-playing');container.dataset.vaState='paused';
   }
   function pause(){
    if(!owns())return;
+   quiet?.();
    for(const animation of animations)animation.pause();
    container.classList.remove('va-playing');container.dataset.vaState='paused';
   }
   function resume(){
    if(!owns())return;
+   quiet?.();quiet=audio((Number(animations[0].currentTime)||0)/1000);
    for(const animation of animations)animation.play();
    container.classList.add('va-playing');container.dataset.vaState='playing';
   }
@@ -290,5 +336,5 @@ export function installArt(catalog,version=3){
  window.addEventListener?.('voidline:theme',()=>{if(reduced())stopAll();});
  window.addEventListener?.('pagehide',stopAll);
  try{window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',event=>{if(event.matches)stopAll();});}catch{}
- window.VoidCollectibleArt=Object.freeze({render,earned:render,detail,backdrop:id=>modelBackdrop(item(id)),mount,prepare,preview,stop,stopAll,version,items:()=>Object.values(catalog).map(({mini,motion,...metadata})=>({...metadata})),motion:id=>known(id)?catalog[id].motion:null});
+ window.VoidCollectibleArt=Object.freeze({render,earned:render,detail,backdrop:id=>modelBackdrop(item(id)),mount,prepare,preview,compare,stop,stopAll,version,items:()=>Object.values(catalog).map(({mini,motion,...metadata})=>({...metadata})),motion:id=>known(id)?catalog[id].motion:null});
 }

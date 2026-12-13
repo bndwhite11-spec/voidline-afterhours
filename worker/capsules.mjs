@@ -1,5 +1,6 @@
 import {authenticate,validateSessionMutation,authRateLimit,readBody,AuthError} from './auth.mjs';
-import {activeEditionId,ensureEditionStatement,collectorEdition,collectorAction,qualifyingAction,weekAt,expiryClock,validateTables,modelAt,randomDraw,issuingEnabled,openingEnabled} from './capsule-rules.mjs';
+import {actorSQL,requireActor,stampState,editStampTarget,dismissStampSummary,chooseWithStamps} from './stamps.mjs';
+import {activeEditionId,ensureEditionStatement,collectorEdition,afterhoursEdition,isCollectorEdition,collectorAction,qualifyingAction,weekAt,expiryClock,validateTables,modelAt,randomDraw,issuingEnabled,openingEnabled} from './capsule-rules.mjs';
 
 const q=(db,sql,...binds)=>db.prepare(sql).bind(...binds);
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
@@ -9,13 +10,6 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
 const need=(ok,status,code,message)=>{if(!ok)throw new AuthError(status,code,message);};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const capsuleID=id=>uuid.test(id)||/^[0-9a-f]{32}$/.test(id);
-const actorSQL=`EXISTS(SELECT 1 FROM auth_sessions s JOIN live_accounts a ON a.id=s.account_id
- WHERE s.id=? AND a.id=? AND s.revoked_at IS NULL AND s.expires_at>${expiryClock}
- AND a.account_status='active' AND a.onboarding_complete=1)`;
-async function requireActor(db,user) {
-  need(await q(db,'SELECT 1 AS ok WHERE '+actorSQL,user.sessionId,user.id).first(),409,'account_changed','Sign in to your completed account again.');
-}
-
 function detailCapsule(row) {
   return {id:row.id,name:'Choice Capsule',source:row.source,earnedAt:row.earned_at,
     period:row.source==='weekly'?row.period:null,editionId:row.edition_id,
@@ -25,18 +19,17 @@ const capsuleSelect=`SELECT c.*,o.id AS opening_id,o.opened_at,o.acknowledged_at
   LEFT JOIN capsule_openings o ON o.capsule_id=c.id`;
 async function overview(env,user,offset) {
   const db=env.DB, clock=await q(db,'SELECT '+expiryClock+' AS ms').first(),week=weekAt(clock.ms);
-  const active=activeEditionId(env),collector=active===collectorEdition;
+  const active=activeEditionId(env),collector=isCollectorEdition(active);
   const [rows,count,stamps,welcome,milestone]=await Promise.all([
     q(db,capsuleSelect+' WHERE c.account_id=? ORDER BY c.earned_at DESC,c.id DESC LIMIT 50 OFFSET ?',user.id,offset).all(),
     q(db,'SELECT COUNT(*) n FROM collectible_capsules WHERE account_id=?',user.id).first(),
-    q(db,"SELECT COUNT(*) n, COUNT(CASE WHEN utc_day=date(?/1000,'unixepoch') THEN 1 END) today FROM capsule_stamps WHERE account_id=? AND utc_week=?",clock.ms,user.id,week.key).first(),
+    q(db,"SELECT COUNT(*) n,group_concat(utc_day) AS dates, COUNT(CASE WHEN utc_day=date(?/1000,'unixepoch') THEN 1 END) today FROM capsule_stamps WHERE account_id=? AND utc_week=?",clock.ms,user.id,week.key).first(),
     q(db,"SELECT id FROM collectible_capsules WHERE account_id=? AND source='welcome' AND period='onboarding' LIMIT 1",user.id).first(),
-    q(db,"SELECT id FROM collectible_capsules WHERE account_id=? AND source='weekly' AND edition_id=? LIMIT 1",user.id,collectorEdition).first()
+    q(db,"SELECT id FROM collectible_capsules WHERE account_id=? AND source='weekly' AND edition_id IN (?,?) LIMIT 1",user.id,collectorEdition,afterhoursEdition).first()
   ]);
-  await requireActor(db,user);
-  return {capsules:rows.results.map(detailCapsule),page:{offset,limit:50,total:count.n,hasMore:offset+50<count.n},
+  return {...await stampState(db,user),capsules:rows.results.map(detailCapsule),page:{offset,limit:50,total:count.n,hasMore:offset+50<count.n},
     activeEditionId:active,
-    progress:{days:Math.min(3,stamps.n),required:3,weekStart:week.weekStart,nextWeek:week.nextWeek,
+    progress:{dates:stamps.dates?stamps.dates.split(',').sort():[],days:Math.min(3,stamps.n),required:3,weekStart:week.weekStart,nextWeek:week.nextWeek,
       checkedInToday:stamps.today>0,checkInAvailable:collector&&issuingEnabled(env),
       milestone:{modelId:'gift-copium-cartridge',earned:!!milestone,available:collector&&issuingEnabled(env)},
       qualifyingAction:collector?collectorAction:qualifyingAction},
@@ -78,13 +71,14 @@ async function reconcile(env,user) {
 // Proof of present participation is this authenticated, CSRF-checked action.
 // Only the UTC date is used for awards. The client supplies no time or chat content.
 async function checkIn(env,user) {
-  need(activeEditionId(env)===collectorEdition&&issuingEnabled(env),503,'check_in_unavailable','Daily check-in is currently unavailable.');
+  const editionId=activeEditionId(env);
+  need(isCollectorEdition(editionId)&&issuingEnabled(env),503,'check_in_unavailable','Daily check-in is currently unavailable.');
   const db=env.DB;
   await db.batch([
-    ensureEditionStatement(db,collectorEdition,actorSQL,user.sessionId,user.id),
+    ensureEditionStatement(db,editionId,actorSQL,user.sessionId,user.id),
     q(db,`INSERT INTO capsule_stamps(account_id,utc_day,utc_week,committed_at,edition_id)
       SELECT ?,date('now'),date('now','-6 days','weekday 1'),${expiryClock},? WHERE ${actorSQL}
-      ON CONFLICT(account_id,utc_day) DO NOTHING`, user.id,collectorEdition,user.sessionId,user.id)
+      ON CONFLICT(account_id,utc_day) DO NOTHING`, user.id,editionId,user.sessionId,user.id)
   ]);
   return overview(env,user,0);
 }
@@ -126,7 +120,7 @@ async function open(env,user,view,body) {
   await requireActor(db,user);
   need(key&&saved,503,allowed?'confirmation_unavailable':'opening_paused',
     allowed?'Check this capsule’s status before retrying your opening.':'Opening capsules is temporarily paused. Your capsule is safe.');
-  return {opening:saved,alreadyOpened:saved.id!==id};
+  return {...await stampState(db,user),opening:saved,alreadyOpened:saved.id!==id};
 }
 async function acknowledge(db,user,id) {
   const gate=`EXISTS(SELECT 1 FROM collectible_capsules c WHERE c.id=? AND c.account_id=?) AND ${actorSQL}`;
@@ -138,7 +132,7 @@ async function acknowledge(db,user,id) {
   const opening=await openingFor(db,user,id);
   await requireActor(db,user);
   need(opening,409,'unopened_capsule','Open this capsule before acknowledging a result.');
-  return {opening};
+  return {...await stampState(db,user),opening};
 }
 
 export async function handleCapsulesRequest(request,env) {
@@ -146,7 +140,8 @@ export async function handleCapsulesRequest(request,env) {
     const url=new URL(request.url),parts=url.pathname.split('/');
     if (request.method==='GET'&&url.pathname==='/api/capsules/availability') {
       const edition=activeEditionId(env);
-      const installed=edition!==collectorEdition||!!await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='collector_first_week_keepsake'").first();
+      const trigger=edition===afterhoursEdition?'afterhours_first_week_keepsake':'collector_first_week_keepsake';
+      const installed=!isCollectorEdition(edition)||!!await q(env.DB,"SELECT 1 FROM sqlite_master WHERE type='trigger' AND name=?",trigger).first();
       return json({edition,issuance:issuingEnabled(env)&&installed,opening:openingEnabled(env)});
     }
     const user=await authenticate(request,env),db=env.DB;
@@ -154,21 +149,28 @@ export async function handleCapsulesRequest(request,env) {
     need(parts[1]==='api'&&parts[2]==='capsules'&&parts.length<=5,404,'not_found','This capsule page is unavailable.');
     const id=parts[3],action=parts[4];
     if (request.method==='GET'&&!action) {
-      if (!id) {
+      if (!id||id==='stamps') {
         const offset=Number(url.searchParams.get('offset')||0);
         need(Number.isSafeInteger(offset)&&offset>=0&&offset<=100000,400,'invalid_page','Choose a valid capsule page.');
-        return json(await overview(env,user,offset));
+        return json(id==='stamps'?await stampState(db,user,offset):await overview(env,user,offset));
       }
       need(capsuleID(id),404,'capsule_unavailable','This capsule is unavailable.');
       const state=await capsuleView(db,user,id);
       const opening=await openingFor(db,user,id);
-      await requireActor(db,user);
-      return json({...state,opening,openingEnabled:openingEnabled(env)});
+      return json({...state,...await stampState(db,user),opening,openingEnabled:openingEnabled(env)});
     }
     need(request.method==='POST',405,'method_not_allowed','Choose an available capsule action.');
     const body=await readBody(request);
     await validateSessionMutation(request,user,body);
     await authRateLimit(request,db,'capsule_mutation',80,Date.now(),user.id);
+    if (id==='stamps'){
+      if(action==='target'){verifyBody(body,['familyId','modelId']);return json(await editStampTarget(db,user,body));}
+      if(action==='ack'){verifyBody(body,[]);return json(await dismissStampSummary(db,user));}
+      if(action==='choose'){
+        verifyBody(body,['familyId','modelId','clientId','version','balance']);
+        return json(await chooseWithStamps(db,user,body));
+      }
+    }
     if (id==='check-in'&&!action) {verifyBody(body,[]);return json(await checkIn(env,user));}
     if (id==='reconcile'&&!action) { verifyBody(body,[]);return json(await reconcile(env,user)); }
     need(capsuleID(id)&&['open','ack'].includes(action),404,'capsule_unavailable','This capsule action is unavailable.');

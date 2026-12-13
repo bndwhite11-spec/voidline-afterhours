@@ -1,4 +1,5 @@
 /** Free cosmetic collections. These records confer no authorization role. */
+import {profileAvatarsForViewer} from './identity.mjs';
 import {giftBases} from '../src/art/gift-bases.mjs';
 import {webSources} from '../src/art/web-sources.mjs';
 import {capsuleCatalogItems,collectibleDisplay} from '../src/collectibles/presentation.mjs';
@@ -108,7 +109,7 @@ async function bodyJSON(request){
  need(body&&typeof body==='object'&&!Array.isArray(body),400,'invalid_body','Use a JSON object.');return body;
 }
 function itemFor(id,type){const item=catalog.get(id);need(item&&(!type||item.type===type),400,'unknown_cosmetic','Choose an item from the collection.');return item;}
-const giftColumns=`g.id,g.catalog_id,g.sender_id,g.recipient_id,g.state,g.created_at,g.opened_at,s.display_name AS sender_name,s.username AS sender_username,r.display_name AS recipient_name,r.username AS recipient_username`;
+const giftColumns=`g.id,g.catalog_id,g.sender_id,g.recipient_id,g.state,g.created_at,g.opened_at,g.wrapping,s.display_name AS sender_name,s.username AS sender_username,r.display_name AS recipient_name,r.username AS recipient_username`;
 const giftJoins=`FROM cosmetic_gifts g JOIN live_accounts s ON s.id=g.sender_id JOIN live_accounts r ON r.id=g.recipient_id`;
 export const BADGE_DEFINITIONS=Object.freeze([
  {id:'profile-authored',name:'Profile Authored',description:'A profile made deliberately your own.',requirement:'Save a bio of at least 20 characters and change your avatar, banner or accent from its default.',rule:'profile-authored',active:1},
@@ -150,7 +151,7 @@ async function inventory(db,user){
  const userId=user.id;await materializeLegacy(db,user,Date.now());
  const [owned,profile,pending,instances,preferences,showcase,awards,aggregate]=await Promise.all([
   q(db,'SELECT cosmetic_id,claimed_at FROM cosmetic_ownership WHERE account_id=? ORDER BY claimed_at,cosmetic_id',userId).all(),
-  q(db,'SELECT equipped_id,gifts_enabled FROM cosmetic_profiles WHERE account_id=?',userId).first(),
+  q(db,'SELECT equipped_id,gifts_enabled,receiving_scope,wishlist_visibility FROM cosmetic_profiles WHERE account_id=?',userId).first(),
   q(db,"SELECT (SELECT COUNT(*) FROM cosmetic_gifts WHERE recipient_id=? AND state='pending')+(SELECT COUNT(*) FROM gift_transfers WHERE recipient_id=? AND state='pending') AS n",userId,userId).first(),
   q(db,`SELECT id,catalog_id,${acquisitionKind()} AS origin_kind,${acquisitionTime()} AS created_at,${acquisitionTime()} AS acquired_at,ownership_revision,pending_transfer_id,arrival_acknowledged_at FROM gift_instances i WHERE owner_id=? ORDER BY acquired_at DESC,id LIMIT 200`,userId).all(),
   q(db,'SELECT collection_visibility,full_inventory_visibility,badge_order FROM profile_preferences WHERE account_id=?',userId).first(),
@@ -158,10 +159,110 @@ async function inventory(db,user){
  ]);
  await requireCurrentActor(db,user);
  const currentOwned=[...owned.results.filter(row=>catalog.get(row.cosmetic_id)?.type==='badge'),...aggregate.designs];
- return {owned:currentOwned,claimedDesigns:owned.results.map(row=>row.cosmetic_id),summary:aggregate.summary,fullInventoryVisibility:preferences?.full_inventory_visibility||'private',equippedId:profile?.equipped_id||null,giftsEnabled:profile?.gifts_enabled!==0,pendingGifts:pending.n,instances:instances.results.map(i=>({...i,is_new:i.arrival_acknowledged_at===null})),instanceLimit:200,collectionVisibility:preferences?.collection_visibility||'shared',showcase:showcase.results,earnedBadges:awards,badgeOrder:JSON.parse(preferences?.badge_order||'[]')};
+ return {owned:currentOwned,claimedDesigns:owned.results.map(row=>row.cosmetic_id),summary:aggregate.summary,fullInventoryVisibility:preferences?.full_inventory_visibility||'private',equippedId:profile?.equipped_id||null,giftsEnabled:profile?.gifts_enabled!==0,receivingScope:profile?.gifts_enabled===0?'nobody':profile?.receiving_scope||'anyone',wishlistVisibility:profile?.wishlist_visibility||'private',pendingGifts:pending.n,instances:instances.results.map(i=>({...i,is_new:i.arrival_acknowledged_at===null})),instanceLimit:200,collectionVisibility:preferences?.collection_visibility||'shared',showcase:showcase.results,earnedBadges:awards,badgeOrder:JSON.parse(preferences?.badge_order||'[]')};
+}
+// Keep authorization in the write statement as well as in recipient previews.
+// 'shared' follows the existing collection audience (friends or a shared server).
+function receivingGuard(senderId,recipientId){
+ return {sql:`EXISTS(
+  SELECT 1 FROM live_accounts a LEFT JOIN cosmetic_profiles p ON p.account_id=a.id
+  WHERE a.id=? AND a.account_status='active' AND a.onboarding_complete=1
+  AND coalesce(p.gifts_enabled,1)=1 AND (
+   coalesce(p.receiving_scope,'anyone')='anyone'
+   OR (p.receiving_scope IN ('friends','shared') AND EXISTS(
+    SELECT 1 FROM social_requests r WHERE r.state='accepted'
+     AND ((r.sender_id=? AND r.recipient_id=a.id) OR (r.recipient_id=? AND r.sender_id=a.id))))
+   OR (p.receiving_scope='shared' AND EXISTS(
+    SELECT 1 FROM live_memberships x JOIN live_memberships y ON y.community_id=x.community_id
+    WHERE x.account_id=? AND y.account_id=a.id))
+  ))`,binds:[recipientId,senderId,senderId,senderId]};
+}
+function wrappingValue(body){
+ need(!body.message&&!body.note&&!body.dedication&&!body.phrase,503,'private_note_unavailable','Send private notes only in encrypted messaging.');
+ const wrapping=body.wrapping??'plain';
+ need(['plain','thanks','birthday','goodnight','congratulations'].includes(wrapping),400,'invalid_wrapping','Choose an available wrapping.');
+ return wrapping;
+}
+const scopes=['friends','shared','anyone','nobody'];
+const boardScopes=['friends','shared','private'];
+const wishKey=(kind,id)=>kind+':'+id;
+const wishMatches=(keys,item)=>keys.includes(wishKey('model',item.id))||keys.includes(wishKey('family',item.familyId||item.collectionFamilyId));
+async function wishlistView(db,user,owner){
+ const own=owner===user.id;
+ const read=()=>q(db,`SELECT a.username,p.wishlist_json,p.wishlist_visibility FROM live_accounts a
+    LEFT JOIN cosmetic_profiles p ON p.account_id=a.id WHERE a.id=? AND a.account_status='active'`,owner).first();
+ const row=await read();
+ const allowed=async value=>value&&mayView(value.wishlist_visibility||'private',await relationship(db,user.id,owner));
+ need(await allowed(row),403,'wishlist_private','This wishlist is private or unavailable.');
+ const keys=JSON.parse(row.wishlist_json||'[]');
+ const discoveries=own?new Set((await q(db,'SELECT model_id FROM collectible_discovery_history WHERE account_id=?',owner).all()).results.map(r=>r.model_id)):null;
+ const designs=await effectiveCatalog(db);
+ const entries=keys.map(key=>{
+  const [kind,id]=key.split(':');
+  const models=designs.filter(m=>m.type==='gift'&&(kind==='model'?m.id===id:(m.familyId||m.collectionFamilyId)===id));
+  return {key,kind,id,available:models.some(m=>m.active),...(own?{fulfilled:models.some(m=>discoveries.has(m.id))}:{})};
+ });
+ const latest=await read();
+ need(await allowed(latest)&&latest.wishlist_json===row.wishlist_json,403,'wishlist_private','This wishlist changed. Reopen it to refresh.');
+ await requireCurrentActor(db,user);
+ return {entries,username:row.username,own,...(own?{visibility:row.wishlist_visibility||'private'}:{})};
+}
+async function editWishlist(db,user,body,actor){
+ const row=await q(db,'SELECT wishlist_json FROM cosmetic_profiles WHERE account_id=?',user.id).first();
+ const before=row?.wishlist_json||'[]',keys=JSON.parse(before);
+ const {action,key}=body,index=keys.indexOf(key);
+ need(['add','remove','up','down'].includes(action)&&typeof key==='string',400,'invalid_wish','Choose an item and action.');
+ if(action==='add'){
+  need(COSMETICS.some(m=>m.type==='gift'&&(wishKey('model',m.id)===key||(m.familyId||m.collectionFamilyId)&&wishKey('family',m.familyId||m.collectionFamilyId)===key)),400,'invalid_wish','Choose a known model or family.');
+  if(index<0){need(keys.length<64,409,'wishlist_full','Remove an item before adding another. You can keep 64 wishes.');keys.push(key);}
+ }else{
+  need(index>=0,409,'wishlist_changed','Reopen your wishlist to load its latest order.');
+  if(action==='remove')keys.splice(index,1);
+  else{
+   const next=index+(action==='up'?-1:1);
+   need(index===body.index&&next>=0&&next<keys.length,409,'wishlist_changed','Reopen your wishlist to load its latest order.');
+   [keys[index],keys[next]]=[keys[next],keys[index]];
+  }
+ }
+ const result=await q(db,`INSERT INTO cosmetic_profiles(account_id,wishlist_json) SELECT ?,? WHERE ${actor.sql}
+    ON CONFLICT(account_id) DO UPDATE SET wishlist_json=excluded.wishlist_json WHERE wishlist_json=?`,user.id,JSON.stringify(keys),...actor.binds,before).run();
+ need(result.meta?.changes,409,'wishlist_changed','Your list or account changed. Reopen the wishlist.');
+ return wishlistView(db,user,user.id);
+}
+async function recipientPreview(db,user,username,modelId){
+ const r=await requireRecipient(db,user.id,username);
+ const recipient={id:r.id,username:r.username,displayName:r.display_name,avatar:r.avatar};
+ if(!modelId)return {recipient};
+ const avatar=(await profileAvatarsForViewer(db,user.id,[r.id])).get(r.id);
+ if(avatar?.avatarMedia)recipient.avatarMedia=avatar.avatarMedia;
+ const model=itemFor(modelId,'gift');
+ const relation=await relationship(db,user.id,r.id);
+ const read=()=>q(db,`SELECT p.wishlist_visibility,p.wishlist_json,f.full_inventory_visibility
+   FROM live_accounts a LEFT JOIN cosmetic_profiles p ON p.account_id=a.id
+   LEFT JOIN profile_preferences f ON f.account_id=a.id WHERE a.id=?`,r.id).first();
+ const prefs=await read();
+ const wish=mayView(prefs?.wishlist_visibility||'private',relation)&&wishMatches(JSON.parse(prefs.wishlist_json||'[]'),model);
+ const visible=mayView(prefs?.full_inventory_visibility||'private',relation);
+ const owned=visible&&await q(db,'SELECT 1 AS found FROM gift_instances WHERE owner_id=? AND catalog_id=? LIMIT 1',r.id,model.id).first();
+ const latest=await read(),rel=await relationship(db,user.id,r.id);
+ need((await requireRecipient(db,user.id,username)).id===r.id,409,'recipient_changed','Review the recipient again.');
+ await requireCurrentActor(db,user);
+ return {recipient,...(wish&&latest.wishlist_json===prefs.wishlist_json&&mayView(latest.wishlist_visibility,rel)?{wished:true}:{}),
+  ...(owned&&mayView(latest.full_inventory_visibility||'private',rel)?{alreadyOwned:true}:{})};
+}
+async function releaseExpired(db,user){
+ // Older requests have no deadline. Both participants reconcile an expired
+ // reservation before opening its inbox or collection, including a retry.
+ const expired=`state='pending' AND expires_at IS NOT NULL AND expires_at<=${databaseNow} AND (sender_id=? OR recipient_id=?)`;
+ if(await q(db,'SELECT 1 FROM gift_transfers WHERE '+expired+' LIMIT 1',user.id,user.id).first())
+  await q(db,"UPDATE gift_transfers SET state='expired',handled_at=expires_at WHERE "+expired,user.id,user.id).run();
 }
 async function requireRecipient(db,userId,username){
  const recipient=await q(db,"SELECT a.id,a.username,a.display_name,a.avatar,p.gifts_enabled FROM live_accounts a LEFT JOIN cosmetic_profiles p ON p.account_id=a.id WHERE a.username=? AND a.onboarding_complete=1 AND a.account_status='active'",normalizeUsername(username)).first();
+ if(recipient){
+  const guard=receivingGuard(userId,recipient.id);
+  need(await q(db,'SELECT 1 WHERE '+guard.sql,...guard.binds).first(),404,'recipient_unavailable','This username is unavailable for gifts.');
+ }
  need(recipient&&recipient.gifts_enabled!==0&&recipient.id!==userId,404,'recipient_unavailable','This username is unavailable for gifts.');
  need(!(await relationship(db,userId,recipient.id)).blocked,404,'recipient_unavailable','This username is unavailable for gifts.');return recipient;
 }
@@ -173,8 +274,31 @@ export async function handleCosmeticsRequest(request,env){
   const user=await authenticate(request,env),db=env.DB,now=Date.now(),actor=mutationGuard(user);
   let body;if(method==='POST'){body=await bodyJSON(request);await validateSessionMutation(request,user,body);await authRateLimit(request,db,'cosmetics',60,now,user.id);}
   if(path.length===1&&path[0]==='catalog'&&method==='GET')return json({items:await effectiveCatalog(db),free:true});
-  if(path.length===1&&path[0]==='inventory'&&method==='GET')return json(await inventory(db,user));
-  if(path.length===1&&path[0]==='recipient'&&method==='GET'){await authRateLimit(request,db,'gift-recipient',60,now,user.id);const recipient=await requireRecipient(db,user.id,url.searchParams.get('username'));return json({recipient:{id:recipient.id,username:recipient.username,displayName:recipient.display_name,avatar:recipient.avatar}});}
+  if(['inventory','instances','transfers'].includes(path[0]))await releaseExpired(db,user);
+  if(path.length===1&&path[0]==='request-status'&&method==='POST'){
+   need(typeof body.clientId==='string'&&/^[A-Za-z0-9_-]{8,100}$/.test(body.clientId)&&typeof body.transfer==='boolean',400,'invalid_request','Choose a valid request.');
+   if(body.transfer)await releaseExpired(db,user);
+   const table=body.transfer?'gift_transfers':'cosmetic_gifts';
+   const record=await q(db,'SELECT id,state FROM '+table+' WHERE sender_id=? AND client_id=?',user.id,body.clientId).first();
+   await requireCurrentActor(db,user);
+   return json({record});
+  }
+  if(path[0]==='wishlist'){
+   if(method==='GET'&&path.length<=2)return json(await wishlistView(db,user,path[1]?decodeURIComponent(path[1]):user.id));
+   if(method==='POST'&&path.length===1)return json(await editWishlist(db,user,body,actor));
+  }
+  if(path.length===1&&path[0]==='gift-preferences'&&method==='POST'){
+   const {receivingScope:scope,wishlistVisibility:visibility}=body;
+   need(scopes.includes(scope)&&boardScopes.includes(visibility),400,'invalid_preferences','Choose valid gift preferences.');
+   const result=await q(db,`INSERT INTO cosmetic_profiles(account_id,gifts_enabled,receiving_scope,wishlist_visibility)
+    SELECT ?,?,?,? WHERE ${actor.sql} ON CONFLICT(account_id) DO UPDATE SET gifts_enabled=excluded.gifts_enabled,
+    receiving_scope=excluded.receiving_scope,wishlist_visibility=excluded.wishlist_visibility`,
+    user.id,scope==='nobody'?0:1,scope,visibility,...actor.binds).run();
+   need(result.meta?.changes,409,'account_changed','Sign in again to change gift preferences.');
+   return json(await inventory(db,user));
+  }
+  if(path.length===1&&path[0]==='inventory' &&method==='GET')return json(await inventory(db,user));
+  if(path.length===1&&path[0]==='recipient'&&method==='GET'){await authRateLimit(request,db,'gift-recipient',60,now,user.id);return json(await recipientPreview(db,user,url.searchParams.get('username'),url.searchParams.get('modelId')));}
   if(path.length===1&&path[0]==='claim'&&method==='POST'){
    const item=itemFor(body.cosmeticId);need(item.acquisitionPolicy==='legacy-free',409,'capsule_only','This model comes from an earned capsule or an existing copy.');need((await effectiveCatalog(db)).find(i=>i.id===item.id)?.active,409,'item_retired','This item is not available for a new grant.');
    const previous=await q(db,'SELECT 1 AS found FROM cosmetic_ownership WHERE account_id=? AND cosmetic_id=?',user.id,item.id).first();
@@ -195,7 +319,7 @@ export async function handleCosmeticsRequest(request,env){
    if(body.giftsEnabled!==undefined)need(typeof body.giftsEnabled==='boolean',400,'invalid_setting','Choose whether to receive gifts.');
    if(body.collectionVisibility!==undefined)need(['public','shared','friends','private'].includes(body.collectionVisibility),400,'invalid_visibility','Choose a collection visibility.');
    if(body.fullInventoryVisibility!==undefined)need(['public','shared','friends','private'].includes(body.fullInventoryVisibility),400,'invalid_visibility','Choose who can browse your full inventory.');
-   const results=await db.batch([...(body.fullInventoryVisibility!==undefined?[q(db,'INSERT INTO profile_preferences(account_id,full_inventory_visibility,updated_at) SELECT ?,?,? WHERE '+actor.sql+' ON CONFLICT(account_id) DO UPDATE SET full_inventory_visibility=excluded.full_inventory_visibility,updated_at=excluded.updated_at',user.id,body.fullInventoryVisibility,now,...actor.binds)]:[]),...(body.giftsEnabled!==undefined?[q(db,'INSERT INTO cosmetic_profiles(account_id,gifts_enabled) SELECT ?,? WHERE '+actor.sql+' ON CONFLICT(account_id) DO UPDATE SET gifts_enabled=excluded.gifts_enabled',user.id,body.giftsEnabled?1:0,...actor.binds)]:[]),...(body.collectionVisibility!==undefined?[q(db,'INSERT INTO profile_preferences(account_id,collection_visibility,updated_at) SELECT ?,?,? WHERE '+actor.sql+' ON CONFLICT(account_id) DO UPDATE SET collection_visibility=excluded.collection_visibility,updated_at=excluded.updated_at',user.id,body.collectionVisibility,now,...actor.binds)]:[])]);
+   const results=await db.batch([...(body.fullInventoryVisibility!==undefined?[q(db,'INSERT INTO profile_preferences(account_id,full_inventory_visibility,updated_at) SELECT ?,?,? WHERE '+actor.sql+' ON CONFLICT(account_id) DO UPDATE SET full_inventory_visibility=excluded.full_inventory_visibility,updated_at=excluded.updated_at',user.id,body.fullInventoryVisibility,now,...actor.binds)]:[]),...(body.giftsEnabled!==undefined?[q(db,'INSERT INTO cosmetic_profiles(account_id,gifts_enabled) SELECT ?,? WHERE '+actor.sql+' ON CONFLICT(account_id) DO UPDATE SET gifts_enabled=excluded.gifts_enabled,receiving_scope=CASE WHEN excluded.gifts_enabled=1 AND receiving_scope=\'nobody\' THEN \'anyone\' ELSE receiving_scope END',user.id,body.giftsEnabled?1:0,...actor.binds)]:[]),...(body.collectionVisibility!==undefined?[q(db,'INSERT INTO profile_preferences(account_id,collection_visibility,updated_at) SELECT ?,?,? WHERE '+actor.sql+' ON CONFLICT(account_id) DO UPDATE SET collection_visibility=excluded.collection_visibility,updated_at=excluded.updated_at',user.id,body.collectionVisibility,now,...actor.binds)]:[])]);
    need(results.every(result=>result.meta?.changes>0),409,'account_changed','Your account or session changed. Sign in again before saving collection preferences.');
    return json(await inventory(db,user));
   }
@@ -208,41 +332,54 @@ export async function handleCosmeticsRequest(request,env){
    return json({equippedId:profile?.equipped_id||null});
   }
   if(path.length===1&&path[0]==='gifts'&&method==='GET'){
-   const box=url.searchParams.get('box')==='sent'?'sent':'inbox',offset=Number(url.searchParams.get('offset')||0);
+   const box=['sent','completed'].includes(url.searchParams.get('box'))?url.searchParams.get('box'):'inbox',offset=Number(url.searchParams.get('offset')||0);
    need(Number.isSafeInteger(offset)&&offset>=0,400,'invalid_page','Choose a valid page.');
    const column=box==='sent'?'sender_id':'recipient_id';
-   const total=(await q(db,`SELECT COUNT(*) AS n FROM cosmetic_gifts WHERE ${column}=?`,user.id).first()).n;
-   const rows=(await q(db,`SELECT ${giftColumns} ${giftJoins} WHERE g.${column}=? ORDER BY g.created_at DESC,g.id DESC LIMIT 30 OFFSET ?`,user.id,offset).all()).results;
+   const where=box==='completed'?"(g.sender_id=? OR g.recipient_id=?) AND g.state<>'pending'":'g.'+column+'=?';
+   const args=box==='completed'?[user.id,user.id]:[user.id];
+   const total=(await q(db,`SELECT COUNT(*) AS n FROM cosmetic_gifts g WHERE ${where}`,...args).first()).n;
+   const rows=(await q(db,`SELECT ${giftColumns} ${giftJoins} WHERE ${where} ORDER BY g.created_at DESC,g.id DESC LIMIT 30 OFFSET ?`,...args,offset).all()).results;
+   await requireCurrentActor(db,user);
    return json({gifts:rows,total,box,page:{offset,limit:30,hasMore:offset+rows.length<total}});
   }
   if(path.length===1&&path[0]==='gifts'&&method==='POST'){
    need(!body.message,503,'private_note_unavailable','Private gift notes require an encrypted messaging connection and cannot be sent here.');
+   const wrapping=wrappingValue(body);
    const item=itemFor(body.catalogId,'gift');need(item.acquisitionPolicy==='legacy-free',409,'capsule_only','This model can only be sent as an owned copy.');need((await effectiveCatalog(db)).find(i=>i.id===item.id)?.active,409,'item_retired','This gift is not available for a new grant.');
    need(typeof body.clientId==='string'&&/^[A-Za-z0-9_-]{8,100}$/.test(body.clientId),400,'invalid_client_id','Use a stable gift request ID.');
    const username=normalizeUsername(body.username);
    const previous=await q(db,'SELECT g.*,a.username AS recipient_username FROM cosmetic_gifts g JOIN live_accounts a ON a.id=g.recipient_id WHERE sender_id=? AND client_id=?',user.id,body.clientId).first();
-   if(previous){need(previous.catalog_id===item.id&&(body.recipientId?body.recipientId===previous.recipient_id:previous.recipient_username===username),409,'retry_conflict','That gift request ID already belongs to a different gift.');await requireCurrentActor(db,user);return json({gift:previous,acknowledged:true});}
+   if(previous){need(previous.wrapping===wrapping&&previous.catalog_id===item.id&&(body.recipientId?body.recipientId===previous.recipient_id:previous.recipient_username===username),409,'retry_conflict','That gift request ID already belongs to a different gift.');await requireCurrentActor(db,user);return json({gift:previous,acknowledged:true});}
    const recipient=await q(db,"SELECT a.id,a.username,a.display_name,a.avatar,p.gifts_enabled FROM live_accounts a LEFT JOIN cosmetic_profiles p ON p.account_id=a.id WHERE a.username=? AND a.onboarding_complete=1 AND a.account_status='active'",username).first();
    need(recipient&&recipient.gifts_enabled!==0,404,'recipient_unavailable','This username is unavailable for gifts.');
    need(!body.recipientId||typeof body.recipientId==='string'&&body.recipientId===recipient.id,409,'recipient_changed','The recipient identity changed. Review this gift again before sending.');
    const blocked=await q(db,'SELECT 1 AS found FROM social_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?) LIMIT 1',user.id,recipient.id,recipient.id,user.id).first();
    need(!blocked,404,'recipient_unavailable','This username is unavailable for gifts.');
    need(recipient.id!==user.id,400,'gift_to_self','Use Add to collection to keep a gift for yourself.');
+   const receiving=receivingGuard(user.id,recipient.id);
+   need(await q(db,'SELECT 1 WHERE '+receiving.sql,...receiving.binds).first(),404,'recipient_unavailable','This username is unavailable for gifts.');
    const id=crypto.randomUUID();
    // Conditional insertion enforces limits at the same database operation as
    // creation; retries retain the original request and never send twice.
-   await q(db,`INSERT OR IGNORE INTO cosmetic_gifts(id,sender_id,recipient_id,catalog_id,client_id,state,created_at)
-    SELECT ?,?,?,?,?,'pending',? WHERE
+   await q(db,`INSERT OR IGNORE INTO cosmetic_gifts(id,sender_id,recipient_id,catalog_id,client_id,state,created_at,wrapping)
+    SELECT ?,?,?,?,?,'pending',?,? WHERE ${receiving.sql} AND
     (SELECT COUNT(*) FROM cosmetic_gifts WHERE sender_id=? AND created_at>?)<10 AND
     (SELECT COUNT(*) FROM cosmetic_gifts WHERE sender_id=? AND recipient_id=? AND created_at>?)<3 AND
     (SELECT COUNT(*) FROM live_accounts WHERE id IN (?,?) AND account_status='active')=2 AND
     NOT EXISTS(SELECT 1 FROM gift_catalog WHERE id=? AND active=0) AND NOT EXISTS(SELECT 1 FROM collectible_model_policies WHERE model_id=?) AND
     NOT EXISTS(SELECT 1 FROM cosmetic_profiles WHERE account_id=? AND gifts_enabled=0) AND
-    NOT EXISTS(SELECT 1 FROM social_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)) AND ${actor.sql}`,id,user.id,recipient.id,item.id,body.clientId,now,user.id,now-3600000,user.id,recipient.id,now-86400000,user.id,recipient.id,item.id,item.id,recipient.id,user.id,recipient.id,recipient.id,user.id,...actor.binds).run();
+    NOT EXISTS(SELECT 1 FROM social_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)) AND ${actor.sql}`,id,user.id,recipient.id,item.id,body.clientId,now,wrapping,...receiving.binds,user.id,now-3600000,user.id,recipient.id,now-86400000,user.id,recipient.id,item.id,item.id,recipient.id,user.id,recipient.id,recipient.id,user.id,...actor.binds).run();
    await requireCurrentActor(db,user);const gift=await q(db,'SELECT * FROM cosmetic_gifts WHERE sender_id=? AND client_id=?',user.id,body.clientId).first();
    need(gift,429,'gift_limit','The recipient became unavailable or a gift limit was reached. You can send up to 10 new gifts per hour and 3 to the same person per day.');
-   need(gift.catalog_id===item.id&&gift.recipient_id===recipient.id,409,'retry_conflict','That request ID already belongs to a different gift.');
+   need(gift.wrapping===wrapping&&gift.catalog_id===item.id&&gift.recipient_id===recipient.id,409,'retry_conflict','That request ID already belongs to a different gift.');
    return json({gift,acknowledged:true},201);
+  }
+  if(path.length===3&&path[0]==='gifts'&&path[2]==='cancel'&&method==='POST'){
+   await q(db,`UPDATE cosmetic_gifts SET state='cancelled',opened_at=? WHERE id=? AND sender_id=? AND state='pending' AND ${actor.sql}`,now,path[1],user.id,...actor.binds).run();
+   const receipt=await q(db,'SELECT state FROM cosmetic_gifts WHERE id=? AND sender_id=?',path[1],user.id).first();
+   need(receipt,404,'gift_unavailable','This request is unavailable.');
+   need(receipt.state==='cancelled',409,'gift_already_handled','This request has already been resolved.');
+   return json({handled:true,state:receipt.state,...await inventory(db,user)});
   }
   if(path.length===3&&path[0]==='gifts'&&['open','decline'].includes(path[2])&&method==='POST'){
    const gift=await q(db,'SELECT * FROM cosmetic_gifts WHERE id=? AND recipient_id=?',path[1],user.id).first();
@@ -250,9 +387,12 @@ export async function handleCosmeticsRequest(request,env){
    const opening=path[2]==='open';
    if(opening)need(catalog.get(gift.catalog_id)?.acquisitionPolicy==='legacy-free',409,'invalid_grant','This request is unavailable for a new grant.');
    if(opening){const blocked=await q(db,'SELECT 1 AS found FROM social_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?) LIMIT 1',user.id,gift.sender_id,gift.sender_id,user.id).first();need(!blocked,409,'gift_unavailable','This gift cannot be collected while either account is blocked.');}
+   need(gift.state!=='cancelled',409,'gift_already_handled','The sender cancelled this request.');
    need(gift.state!==(opening?'declined':'opened'),409,'gift_already_handled',opening?'This gift was declined.':'This gift was already collected.');
+   const receiving=receivingGuard(gift.sender_id,user.id);
+   if(opening&&gift.state==='pending')need(await q(db,'SELECT 1 WHERE '+receiving.sql,...receiving.binds).first(),409,'gift_unavailable','Your current gift privacy settings do not allow this request.');
    const blockGuard=opening?" AND NOT EXISTS(SELECT 1 FROM social_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)) AND(SELECT COUNT(*) FROM live_accounts WHERE id IN (?,?) AND account_status='active')=2":'';
-   const writes=[q(db,"UPDATE cosmetic_gifts SET state=?,opened_at=COALESCE(opened_at,?) WHERE id=? AND recipient_id=? AND state='pending'"+blockGuard+' AND '+actor.sql,opening?'opened':'declined',now,gift.id,user.id,...(opening?[user.id,gift.sender_id,gift.sender_id,user.id,user.id,gift.sender_id]:[]),...actor.binds)];
+   const writes=[q(db,"UPDATE cosmetic_gifts SET state=?,opened_at=COALESCE(opened_at,?) WHERE id=? AND recipient_id=? AND state='pending'"+blockGuard+(opening?' AND '+receiving.sql:'')+' AND '+actor.sql,opening?'opened':'declined',now,gift.id,user.id,...(opening?[user.id,gift.sender_id,gift.sender_id,user.id,user.id,gift.sender_id,...receiving.binds]:[]),...actor.binds)];
    if(opening)writes.push(q(db,"INSERT OR IGNORE INTO cosmetic_ownership(account_id,cosmetic_id,claimed_at) SELECT recipient_id,catalog_id,? FROM cosmetic_gifts WHERE id=? AND recipient_id=? AND state='opened' AND NOT EXISTS(SELECT 1 FROM social_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)) AND "+actor.sql,now,gift.id,user.id,user.id,gift.sender_id,gift.sender_id,user.id,...actor.binds));
    if(opening)writes.push(q(db,"INSERT OR IGNORE INTO gift_instances(id,catalog_id,owner_id,origin_gift_id,origin_kind,created_at) SELECT 'gift:'||id,catalog_id,recipient_id,id,'gift',? FROM cosmetic_gifts WHERE id=? AND recipient_id=? AND state='opened' AND NOT EXISTS(SELECT 1 FROM social_blocks WHERE (blocker_id=? AND blocked_id=?) OR(blocker_id=? AND blocked_id=?)) AND "+actor.sql,now,gift.id,user.id,user.id,gift.sender_id,gift.sender_id,user.id,...actor.binds));
    await db.batch(writes);
@@ -318,19 +458,23 @@ export async function handleCosmeticsRequest(request,env){
    }
    const column=url.searchParams.get('box')==='sent'?'sender_id':'recipient_id',offset=Number(url.searchParams.get('offset')||0);
    need(Number.isSafeInteger(offset)&&offset>=0,400,'invalid_page','Choose a valid page.');
-   const total=(await q(db,`SELECT COUNT(*) AS n FROM gift_transfers WHERE ${column}=?`,user.id).first()).n;
-   const rows=(await q(db,select+` WHERE t.${column}=? ORDER BY t.created_at DESC,t.id DESC LIMIT 30 OFFSET ?`,user.id,user.id,offset).all()).results;
+   const completed=url.searchParams.get('box')==='completed';
+   const where=completed?"(t.sender_id=? OR t.recipient_id=?) AND t.state<>'pending'":'t.'+column+'=?';
+   const args=completed?[user.id,user.id]:[user.id];
+   const total=(await q(db,`SELECT COUNT(*) AS n FROM gift_transfers t WHERE ${where}`,...args).first()).n;
+   const rows=(await q(db,select+` WHERE ${where} ORDER BY t.created_at DESC,t.id DESC LIMIT 30 OFFSET ?`,user.id,...args,offset).all()).results;
    const transfers=await Promise.all(rows.map(row=>transferReceipt(db,row,user.id,catalog)));
    await requireCurrentActor(db,user);return json({transfers,total,page:{offset,limit:30,hasMore:offset+transfers.length<total}});
   }
   if(path.length===1&&path[0]==='transfers'&&method==='POST'){
    need(!body.message,503,'private_note_unavailable','Private gift notes require encrypted messaging and cannot be sent here.');
    need(typeof body.instanceId==='string'&&body.instanceId.length<=220&&typeof body.clientId==='string'&&/^[A-Za-z0-9_-]{8,100}$/.test(body.clientId),400,'invalid_transfer','Choose a gift and stable transfer request ID.');
+   const wrapping=wrappingValue(body);
    const username=normalizeUsername(body.username),revision=body.expectedOwnershipRevision??0;
    need(Number.isSafeInteger(revision)&&revision>=0,400,'invalid_revision','Review the ownership period on this copy.');
    const existing=()=>q(db,'SELECT t.*,a.username AS recipient_username FROM gift_transfers t JOIN live_accounts a ON a.id=t.recipient_id WHERE t.sender_id=? AND t.client_id=?',user.id,body.clientId).first();
    async function confirmed(row,status=200){
-    need(row.instance_id===body.instanceId&&row.ownership_revision===revision&&(body.recipientId?body.recipientId===row.recipient_id:row.recipient_username===username),409,'retry_conflict','This transfer request ID belongs to a different reviewed transfer.');
+    need(row.wrapping===wrapping&&row.instance_id===body.instanceId&&row.ownership_revision===revision&&(body.recipientId?body.recipientId===row.recipient_id:row.recipient_username===username),409,'retry_conflict','This transfer request ID belongs to a different reviewed transfer.');
     const transfer=await transferReceipt(db,row,user.id,catalog);await requireCurrentActor(db,user);return json({transfer,acknowledged:true},status);
    }
    const previous=await existing();if(previous)return await confirmed(previous);
@@ -346,15 +490,16 @@ export async function handleCosmeticsRequest(request,env){
     need(instance.ownership_revision===revision,409,'ownership_changed','This copy changed hands. Refresh and review it again.');
     throw new AuthError(409,'transfer_pending','This instance already has a pending transfer.');
    }
+   const receiving=receivingGuard(user.id,recipient.id);
    const id=crypto.randomUUID(),snapshot=JSON.stringify(collectibleDisplay(instance.catalog_id,(await effectiveCatalog(db)).find(i=>i.id===instance.catalog_id)));
    await db.batch([
-    q(db,`UPDATE gift_instances SET pending_transfer_id=? WHERE id=? AND owner_id=? AND ownership_revision=? AND pending_transfer_id IS NULL
+    q(db,`UPDATE gift_instances SET pending_transfer_id=? WHERE id=? AND owner_id=? AND ownership_revision=? AND pending_transfer_id IS NULL AND ${receiving.sql}
      AND NOT EXISTS(SELECT 1 FROM social_blocks WHERE(blocker_id=? AND blocked_id=?)OR(blocker_id=? AND blocked_id=?))
      AND NOT EXISTS(SELECT 1 FROM cosmetic_profiles WHERE account_id=? AND gifts_enabled=0)
      AND(SELECT COUNT(*) FROM live_accounts WHERE id IN (?,?) AND account_status='active')=2
      AND (SELECT COUNT(*) FROM gift_transfers WHERE sender_id=? AND created_at>?)<10
-     AND (SELECT COUNT(*) FROM gift_transfers WHERE sender_id=? AND recipient_id=? AND created_at>?)<3 AND ${actor.sql}`,id,instance.id,user.id,revision,user.id,recipient.id,recipient.id,user.id,recipient.id,user.id,recipient.id,user.id,now-3600000,user.id,recipient.id,now-86400000,...actor.binds),
-    q(db,"INSERT OR IGNORE INTO gift_transfers(id,instance_id,sender_id,recipient_id,client_id,state,created_at,ownership_revision,model_snapshot) SELECT ?,?,?,?,?,'pending',?,?,? WHERE EXISTS(SELECT 1 FROM gift_instances WHERE id=? AND owner_id=? AND ownership_revision=? AND pending_transfer_id=?)",id,instance.id,user.id,recipient.id,body.clientId,now,revision,snapshot,instance.id,user.id,revision,id),
+     AND (SELECT COUNT(*) FROM gift_transfers WHERE sender_id=? AND recipient_id=? AND created_at>?)<3 AND ${actor.sql}`,id,instance.id,user.id,revision,...receiving.binds,user.id,recipient.id,recipient.id,user.id,recipient.id,user.id,recipient.id,user.id,now-3600000,user.id,recipient.id,now-86400000,...actor.binds),
+    q(db,"INSERT OR IGNORE INTO gift_transfers(id,instance_id,sender_id,recipient_id,client_id,state,created_at,ownership_revision,model_snapshot,wrapping,expires_at) SELECT ?,?,?,?,?,'pending',?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gift_instances WHERE id=? AND owner_id=? AND ownership_revision=? AND pending_transfer_id=?)",id,instance.id,user.id,recipient.id,body.clientId,now,revision,snapshot,wrapping,now+7*86400000,instance.id,user.id,revision,id),
     q(db,'UPDATE gift_instances SET pending_transfer_id=NULL WHERE id=? AND pending_transfer_id=? AND NOT EXISTS(SELECT 1 FROM gift_transfers WHERE id=?)',instance.id,id,id)
    ]);
    const transfer=await existing();need(transfer,409,'transfer_unavailable','The copy or recipient changed, or the transfer limit was reached. Refresh before retrying.');
@@ -365,9 +510,11 @@ export async function handleCosmeticsRequest(request,env){
    need(transfer&&(cancel?transfer.sender_id:transfer.recipient_id)===user.id,404,'transfer_unavailable','This transfer is unavailable.');
    need(transfer.state==='pending'||transfer.state===next,409,'transfer_already_handled','This transfer was already handled.');
    if(transfer.state==='pending'){
-    const guard=opening?` AND EXISTS(SELECT 1 FROM gift_instances WHERE id=? AND owner_id=? AND pending_transfer_id=? AND ownership_revision=?) AND NOT EXISTS(SELECT 1 FROM social_blocks WHERE(blocker_id=? AND blocked_id=?)OR(blocker_id=? AND blocked_id=?)) AND NOT EXISTS(SELECT 1 FROM cosmetic_profiles WHERE account_id=? AND gifts_enabled=0) AND(SELECT COUNT(*) FROM live_accounts WHERE id IN (?,?) AND account_status='active')=2`:'';
+    const receiving=receivingGuard(transfer.sender_id,transfer.recipient_id);
+    if(opening)need(await q(db,'SELECT 1 WHERE '+receiving.sql,...receiving.binds).first(),409,'transfer_unavailable','Your current gift privacy settings do not allow this transfer.');
+    const guard=opening?` AND ${receiving.sql} AND EXISTS(SELECT 1 FROM gift_instances WHERE id=? AND owner_id=? AND pending_transfer_id=? AND ownership_revision=?) AND NOT EXISTS(SELECT 1 FROM social_blocks WHERE(blocker_id=? AND blocked_id=?)OR(blocker_id=? AND blocked_id=?)) AND NOT EXISTS(SELECT 1 FROM cosmetic_profiles WHERE account_id=? AND gifts_enabled=0) AND(SELECT COUNT(*) FROM live_accounts WHERE id IN (?,?) AND account_status='active')=2`:'';
     await db.batch([
-     q(db,"UPDATE gift_transfers SET state=?,handled_at=? WHERE id=? AND state='pending'"+guard+' AND '+actor.sql,next,now,transfer.id,...(opening?[transfer.instance_id,transfer.sender_id,transfer.id,transfer.ownership_revision,transfer.sender_id,transfer.recipient_id,transfer.recipient_id,transfer.sender_id,transfer.recipient_id,transfer.sender_id,transfer.recipient_id]:[]),...actor.binds),
+     q(db,"UPDATE gift_transfers SET state=?,handled_at=? WHERE id=? AND state='pending' AND (expires_at IS NULL OR expires_at>"+databaseNow+")"+guard+' AND '+actor.sql,next,now,transfer.id,...(opening?[...receiving.binds,transfer.instance_id,transfer.sender_id,transfer.id,transfer.ownership_revision,transfer.sender_id,transfer.recipient_id,transfer.recipient_id,transfer.sender_id,transfer.recipient_id,transfer.sender_id,transfer.recipient_id]:[]),...actor.binds),
      opening?q(db,"UPDATE gift_instances SET owner_id=?,pending_transfer_id=NULL WHERE id=? AND owner_id=? AND pending_transfer_id=? AND ownership_revision=? AND EXISTS(SELECT 1 FROM gift_transfers WHERE id=? AND state='accepted')",transfer.recipient_id,transfer.instance_id,transfer.sender_id,transfer.id,transfer.ownership_revision,transfer.id):q(db,"UPDATE gift_instances SET pending_transfer_id=NULL WHERE id=? AND pending_transfer_id=? AND EXISTS(SELECT 1 FROM gift_transfers WHERE id=? AND state=?) AND "+actor.sql,transfer.instance_id,transfer.id,transfer.id,next,...actor.binds)
     ]);
    }

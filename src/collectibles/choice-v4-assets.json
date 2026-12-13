@@ -1,0 +1,488 @@
+{
+  "gift-frogboard-office-beige": {
+    "mini": {
+      "url": "/art/v4/gift-frogboard-office-beige-mini.3ce82d1cee8c.svg",
+      "sha256": "3ce82d1cee8c3af7d3d91c032c480d3b4c759282676534d8820e41c594ba0dbd"
+    },
+    "card": {
+      "url": "/art/v4/gift-frogboard-office-beige-card.d8bfdb334c54.svg",
+      "sha256": "d8bfdb334c54817bd22aff528dc6bfc1799cd897a3b211071e41e9f4cb4855fd"
+    },
+    "detail": {
+      "url": "/art/v4/gift-frogboard-office-beige-detail.6e28b56943c3.svg",
+      "sha256": "6e28b56943c3749783f491972d57b7bf69e29871fd77b32bd01d4b5770763534"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-frogboard-office-beige-silhouette.1145c1eb3831.svg",
+      "sha256": "1145c1eb3831458dca2ad172520e91857b0c5cee7dd41d2cf2d3dca26a627995"
+    }
+  },
+  "gift-frogboard-smoke-circuit": {
+    "mini": {
+      "url": "/art/v4/gift-frogboard-smoke-circuit-mini.03012837ff46.svg",
+      "sha256": "03012837ff461a69fe4287b5292be64a7a2344ff2835e2990bc5fd187e47383a"
+    },
+    "card": {
+      "url": "/art/v4/gift-frogboard-smoke-circuit-card.fbf22c238ee3.svg",
+      "sha256": "fbf22c238ee39af03475454db34fee45ea6b378b86bda433f17b320c98a62e53"
+    },
+    "detail": {
+      "url": "/art/v4/gift-frogboard-smoke-circuit-detail.501745532064.svg",
+      "sha256": "5017455320647f1090261b749d2b97a76bf0deba6b73a2d6889d0fc182c2750b"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-frogboard-smoke-circuit-silhouette.b373e9978a20.svg",
+      "sha256": "b373e9978a2080edc891ff2c7d9a0a4591d0739df06353ed189d89506ce1ce0a"
+    }
+  },
+  "gift-frogboard-matcha-ceramic": {
+    "mini": {
+      "url": "/art/v4/gift-frogboard-matcha-ceramic-mini.e0f538f0517a.svg",
+      "sha256": "e0f538f0517a5a34146299098edc7cde79ae0fa81b5bcedcbf37b2e05b64f3bf"
+    },
+    "card": {
+      "url": "/art/v4/gift-frogboard-matcha-ceramic-card.f3e839e28390.svg",
+      "sha256": "f3e839e283904383f9f2cda4a3009598d75bd7d2ae1f0680a9cd878b40271431"
+    },
+    "detail": {
+      "url": "/art/v4/gift-frogboard-matcha-ceramic-detail.b1b211df59c3.svg",
+      "sha256": "b1b211df59c3f66512d740a342834cab02e70ea2209ba0707bbe18d62040dbdf"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-frogboard-matcha-ceramic-silhouette.9c4455ad90d8.svg",
+      "sha256": "9c4455ad90d8e851dfd6c3e3d77fd742de5ee3ef57b8f52055bc7152bfe31632"
+    }
+  },
+  "gift-buffer-cat-silver-crochet": {
+    "mini": {
+      "url": "/art/v4/gift-buffer-cat-silver-crochet-mini.d1942e26716f.svg",
+      "sha256": "d1942e26716f9debabd44ea29306f2706e899cd7cd51a97b720ccc745c34d44b"
+    },
+    "card": {
+      "url": "/art/v4/gift-buffer-cat-silver-crochet-card.514b16eaf8f3.svg",
+      "sha256": "514b16eaf8f38ef34a3feafb800c2cc657dbc7ce3ccb44aaf74ef466b9e1eb77"
+    },
+    "detail": {
+      "url": "/art/v4/gift-buffer-cat-silver-crochet-detail.9f9c99aa07a8.svg",
+      "sha256": "9f9c99aa07a8cf7293e79e227170b34f953fd5cf65e2a59e108e3115c9c73b0a"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-buffer-cat-silver-crochet-silhouette.7d98b2499eff.svg",
+      "sha256": "7d98b2499eff2970c67227a897788e098c5e268383ea6999e61fa53c7afeb123"
+    }
+  },
+  "gift-buffer-cat-pumpkin-fleece": {
+    "mini": {
+      "url": "/art/v4/gift-buffer-cat-pumpkin-fleece-mini.4dc60c07ddda.svg",
+      "sha256": "4dc60c07dddadaa8b94fe86f015f2d8bfac73435c437d45e1001fd584e282826"
+    },
+    "card": {
+      "url": "/art/v4/gift-buffer-cat-pumpkin-fleece-card.880bffc81f6c.svg",
+      "sha256": "880bffc81f6c1a57af564a7cf8701f9196ade725a58baa7c39f99ace6c5094ce"
+    },
+    "detail": {
+      "url": "/art/v4/gift-buffer-cat-pumpkin-fleece-detail.817861f2ddc1.svg",
+      "sha256": "817861f2ddc18a8be4ab15e5faf777682bdaa643ecc41296c4c7d9ec1a391783"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-buffer-cat-pumpkin-fleece-silhouette.17d0ada11ed2.svg",
+      "sha256": "17d0ada11ed2a2c4a0391b81f33b4308ccec1fecad1d4a3fe428fc3f07189751"
+    }
+  },
+  "gift-buffer-cat-midnight-velvet": {
+    "mini": {
+      "url": "/art/v4/gift-buffer-cat-midnight-velvet-mini.a6c9825aaaaf.svg",
+      "sha256": "a6c9825aaaaffa640b3ef621e1bfda59d43e21e4c33807d566e4b046d42a16b1"
+    },
+    "card": {
+      "url": "/art/v4/gift-buffer-cat-midnight-velvet-card.1a07d9abcf88.svg",
+      "sha256": "1a07d9abcf8853e4546c9d214921ebb0c74b3ee4f85cc871baab9e7bdacdfdeb"
+    },
+    "detail": {
+      "url": "/art/v4/gift-buffer-cat-midnight-velvet-detail.160f0747779e.svg",
+      "sha256": "160f0747779eb6347f57d54f791879c5806583ddf5572748bc528d2c5217d9d4"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-buffer-cat-midnight-velvet-silhouette.9227de1d91c9.svg",
+      "sha256": "9227de1d91c9bd3c2c91d380ba74a939c2752413986d8c3df23de55b280a1888"
+    }
+  },
+  "gift-touch-grass-terrarium-rainy-lawn": {
+    "mini": {
+      "url": "/art/v4/gift-touch-grass-terrarium-rainy-lawn-mini.7476a72391fc.svg",
+      "sha256": "7476a72391fcc4c4b92cdf028889ddee7475edd7b35e709119b86966f50177ac"
+    },
+    "card": {
+      "url": "/art/v4/gift-touch-grass-terrarium-rainy-lawn-card.c67c4cdbba66.svg",
+      "sha256": "c67c4cdbba66a724be4efb16e1df6ebc3a050a9146b22c2b0ea45473ccf4a541"
+    },
+    "detail": {
+      "url": "/art/v4/gift-touch-grass-terrarium-rainy-lawn-detail.21578b4771e0.svg",
+      "sha256": "21578b4771e0fa30b64626ab649fa62b0c7d9431935d1b7217002f3dc0fafc64"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-touch-grass-terrarium-rainy-lawn-silhouette.c345cb790941.svg",
+      "sha256": "c345cb790941e77dbf9fba6a53cb3786bf59e9e9022106953df26f04c4e13fed"
+    }
+  },
+  "gift-touch-grass-terrarium-moss-jar": {
+    "mini": {
+      "url": "/art/v4/gift-touch-grass-terrarium-moss-jar-mini.9031e4f210bf.svg",
+      "sha256": "9031e4f210bf58ebbbf88cf996d2e5547ef618b16357f0468fc871aa3c40a597"
+    },
+    "card": {
+      "url": "/art/v4/gift-touch-grass-terrarium-moss-jar-card.45f500ce032b.svg",
+      "sha256": "45f500ce032b9814617422e99b77bb540236de4884d80c9be09d4739a9dc62e0"
+    },
+    "detail": {
+      "url": "/art/v4/gift-touch-grass-terrarium-moss-jar-detail.163c37158717.svg",
+      "sha256": "163c3715871724412b91540a2952edd1c025fb7c421d0f0a4b369677223e4343"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-touch-grass-terrarium-moss-jar-silhouette.dd807a35ba32.svg",
+      "sha256": "dd807a35ba32f2e07966889270f9f335032faa9efa012ac014b8fb707145ae9f"
+    }
+  },
+  "gift-touch-grass-terrarium-concrete-survivor": {
+    "mini": {
+      "url": "/art/v4/gift-touch-grass-terrarium-concrete-survivor-mini.03ea13e893a5.svg",
+      "sha256": "03ea13e893a5be2b56a88435b243e76b512925bea6ce0ecde38b6407362ca122"
+    },
+    "card": {
+      "url": "/art/v4/gift-touch-grass-terrarium-concrete-survivor-card.6c7c5bd08890.svg",
+      "sha256": "6c7c5bd08890d053707ecdd3c7340499c4bb4199e416e3543b2c49502ad616f7"
+    },
+    "detail": {
+      "url": "/art/v4/gift-touch-grass-terrarium-concrete-survivor-detail.1acfd82acf7d.svg",
+      "sha256": "1acfd82acf7d75c50a9c17239b83e88217aff46ca045403da71cefdf052103ed"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-touch-grass-terrarium-concrete-survivor-silhouette.f22fbbe4a24c.svg",
+      "sha256": "f22fbbe4a24c2e0993431c30b08eec0be5c39c857b3dd2befdc238a6b351bd00"
+    }
+  },
+  "gift-load-bearing-hamster-exam-carry": {
+    "mini": {
+      "url": "/art/v4/gift-load-bearing-hamster-exam-carry-mini.29e4b7ca4ac8.svg",
+      "sha256": "29e4b7ca4ac82ef281fcb4958f00975a844b776504f753344241c02abfa799cc"
+    },
+    "card": {
+      "url": "/art/v4/gift-load-bearing-hamster-exam-carry-card.ca7f526167bf.svg",
+      "sha256": "ca7f526167bf519c925ba4895022c288ecbc9e21332a1c09e3c0dd89a65a976b"
+    },
+    "detail": {
+      "url": "/art/v4/gift-load-bearing-hamster-exam-carry-detail.bacf5dbe7b13.svg",
+      "sha256": "bacf5dbe7b13465880118d3db5e3de01657084d6bf691aeef76047bf82f5e35d"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-load-bearing-hamster-exam-carry-silhouette.274ed2697cf0.svg",
+      "sha256": "274ed2697cf0f2db2f08fff9a1c56e15f14a3a7dffc7e23e28bc55eb60846899"
+    }
+  },
+  "gift-load-bearing-hamster-server-carry": {
+    "mini": {
+      "url": "/art/v4/gift-load-bearing-hamster-server-carry-mini.871fede053a1.svg",
+      "sha256": "871fede053a1e032886bf2f1ffd45d9e422e28bdb0896739ac345a944e5e2584"
+    },
+    "card": {
+      "url": "/art/v4/gift-load-bearing-hamster-server-carry-card.f32d25b3934a.svg",
+      "sha256": "f32d25b3934acfe7c3253814b9ff261161d5369cbe57443f55c592012ef5d6e8"
+    },
+    "detail": {
+      "url": "/art/v4/gift-load-bearing-hamster-server-carry-detail.eefca115f0dc.svg",
+      "sha256": "eefca115f0dc79f81fd16eadeaa03fa85a27c16520e1c6d7bd117cadb2261b92"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-load-bearing-hamster-server-carry-silhouette.849754d09459.svg",
+      "sha256": "849754d094592f6efd1aedc74c0a764f3487c1defb5904fb90398ddaa19f48e8"
+    }
+  },
+  "gift-load-bearing-hamster-night-shift": {
+    "mini": {
+      "url": "/art/v4/gift-load-bearing-hamster-night-shift-mini.8d66e6d066cf.svg",
+      "sha256": "8d66e6d066cfcdd64f971e92bf5faae6d6487c710d6e8e30666f280cbc89755f"
+    },
+    "card": {
+      "url": "/art/v4/gift-load-bearing-hamster-night-shift-card.158011201763.svg",
+      "sha256": "15801120176395844906519f61f47ab4849f91829e76de199bab38d5b1194656"
+    },
+    "detail": {
+      "url": "/art/v4/gift-load-bearing-hamster-night-shift-detail.f6267a2d3045.svg",
+      "sha256": "f6267a2d3045bd144b00f52442fa5cb7c3fc53bc7dc9f87f9aade5c33ad1c7ef"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-load-bearing-hamster-night-shift-silhouette.79106ee02c87.svg",
+      "sha256": "79106ee02c878d7cce2a3931c16a9840f709404bfe5f7374cf416108a12e90e8"
+    }
+  },
+  "gift-plot-armour-duck-kitchen-knight": {
+    "mini": {
+      "url": "/art/v4/gift-plot-armour-duck-kitchen-knight-mini.a576ac237efb.svg",
+      "sha256": "a576ac237efbe09eb1dc4339f3fb960a1c327787c9d7f2822a2e24e4c5d0ddf7"
+    },
+    "card": {
+      "url": "/art/v4/gift-plot-armour-duck-kitchen-knight-card.e53bb85f41d5.svg",
+      "sha256": "e53bb85f41d59cac7d1902e6b51dcc1ee29d691e284df0b608d6917986a4cddb"
+    },
+    "detail": {
+      "url": "/art/v4/gift-plot-armour-duck-kitchen-knight-detail.d3ff672a2867.svg",
+      "sha256": "d3ff672a2867cb0b26eb58e627590bb00fd65b62332e5fc4bf952cb003a11f13"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-plot-armour-duck-kitchen-knight-silhouette.c84fcae0821c.svg",
+      "sha256": "c84fcae0821c24e2ccca398600a07c4e02114a712e9d99f60a4297ce4f8544d0"
+    }
+  },
+  "gift-plot-armour-duck-cardboard-champion": {
+    "mini": {
+      "url": "/art/v4/gift-plot-armour-duck-cardboard-champion-mini.a31e335e2466.svg",
+      "sha256": "a31e335e2466549ad051aa92eea576d2ff5aec91a975f1e8ed586961bb2ec6b6"
+    },
+    "card": {
+      "url": "/art/v4/gift-plot-armour-duck-cardboard-champion-card.46cb91f9b4b7.svg",
+      "sha256": "46cb91f9b4b7d7999e90e71667def7306b43fb8d21bc655117c9375407c33a08"
+    },
+    "detail": {
+      "url": "/art/v4/gift-plot-armour-duck-cardboard-champion-detail.82eb9b410878.svg",
+      "sha256": "82eb9b4108784d9db0861eb474186be2ef9b3bd76d6133819341e38d9f336b34"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-plot-armour-duck-cardboard-champion-silhouette.b700c0700eea.svg",
+      "sha256": "b700c0700eeac2cf3238841c487b81ad4237e518020565a40fd2768dbc10624a"
+    }
+  },
+  "gift-plot-armour-duck-orbital-survivor": {
+    "mini": {
+      "url": "/art/v4/gift-plot-armour-duck-orbital-survivor-mini.776f548ccd2a.svg",
+      "sha256": "776f548ccd2a16de54fda7ebf0deddf6d8b58efa587edceb25e7ff6dc518806a"
+    },
+    "card": {
+      "url": "/art/v4/gift-plot-armour-duck-orbital-survivor-card.12c2fe5420a6.svg",
+      "sha256": "12c2fe5420a6536ef8fdf16d1aa578b6d67ad93365d0b9bcc32bdc744d3acd36"
+    },
+    "detail": {
+      "url": "/art/v4/gift-plot-armour-duck-orbital-survivor-detail.8b48a0d34e0e.svg",
+      "sha256": "8b48a0d34e0e6eb73b2435148597bd75a5182b979162fb7135e8bef4be047716"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-plot-armour-duck-orbital-survivor-silhouette.37e6f87e402a.svg",
+      "sha256": "37e6f87e402acab9b10409d295af660551b3cefa59df4ec6d2d78ea22c75260d"
+    }
+  },
+  "gift-shared-umbrella-clear-dome": {
+    "mini": {
+      "url": "/art/v4/gift-shared-umbrella-clear-dome-mini.42622d0eb572.svg",
+      "sha256": "42622d0eb572726e6bfb496ab37c6f7985cae7973792cbdd39bcc0bb0b4a7f3d"
+    },
+    "card": {
+      "url": "/art/v4/gift-shared-umbrella-clear-dome-card.8a650ebdbace.svg",
+      "sha256": "8a650ebdbace6c9721964d210c4bb1a0c6785629ebb24c6e62d7337ef985b75d"
+    },
+    "detail": {
+      "url": "/art/v4/gift-shared-umbrella-clear-dome-detail.9ddae9deb38c.svg",
+      "sha256": "9ddae9deb38c68f559c7d84b762ca8fc054cc26a80ce24d83e01f922bca4bb05"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-shared-umbrella-clear-dome-silhouette.54a5a443a852.svg",
+      "sha256": "54a5a443a852c7adb70257aa078f1d20b2559daea910fcec0cd320be4cc1720a"
+    }
+  },
+  "gift-shared-umbrella-storm-canvas": {
+    "mini": {
+      "url": "/art/v4/gift-shared-umbrella-storm-canvas-mini.390029e0c12c.svg",
+      "sha256": "390029e0c12c1e31eb699c98b913d76572fa61f17220ac445e9cd2fefe74dae3"
+    },
+    "card": {
+      "url": "/art/v4/gift-shared-umbrella-storm-canvas-card.3c4f5f39df76.svg",
+      "sha256": "3c4f5f39df76ff67c7c99ebc370b42fe4a97f179387545f1f470a1851ec2e2e7"
+    },
+    "detail": {
+      "url": "/art/v4/gift-shared-umbrella-storm-canvas-detail.266e50ed19e2.svg",
+      "sha256": "266e50ed19e2913e2806e4d670e1ff73960588a641a3551d4d56526f510669fa"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-shared-umbrella-storm-canvas-silhouette.5162453c4931.svg",
+      "sha256": "5162453c493164a292ef7d326049c6fa317b06a666c504bb9bb257a0d779745a"
+    }
+  },
+  "gift-shared-umbrella-paper-parasol": {
+    "mini": {
+      "url": "/art/v4/gift-shared-umbrella-paper-parasol-mini.00e82176a88f.svg",
+      "sha256": "00e82176a88f50fa5053bbde2ffed1af60f4b846e4f90e03545f9d7cd444deb3"
+    },
+    "card": {
+      "url": "/art/v4/gift-shared-umbrella-paper-parasol-card.35a2a6feb1eb.svg",
+      "sha256": "35a2a6feb1eb288e962baf8e9d6fa1d9c5d5cbc4327f7997621d86f73ddfbf5d"
+    },
+    "detail": {
+      "url": "/art/v4/gift-shared-umbrella-paper-parasol-detail.d16900a3ca7b.svg",
+      "sha256": "d16900a3ca7b97fd295caa57b41975aab688cc30addf8e276306f31c8f17393a"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-shared-umbrella-paper-parasol-silhouette.913839bda8cc.svg",
+      "sha256": "913839bda8cc406b5554d25c8e12671d0e8fe3d57ab2f10dec352431275e16ec"
+    }
+  },
+  "gift-five-more-minutes-nightstand-knit": {
+    "mini": {
+      "url": "/art/v4/gift-five-more-minutes-nightstand-knit-mini.fd582dd74bf3.svg",
+      "sha256": "fd582dd74bf3edd76f94d66787977baf5a3001806395934020a98d43a15dd615"
+    },
+    "card": {
+      "url": "/art/v4/gift-five-more-minutes-nightstand-knit-card.80a7ee672aa9.svg",
+      "sha256": "80a7ee672aa9f8c3dfba9fec62ea69afa734b0f4ac3232ac6f2934ed1eedcedc"
+    },
+    "detail": {
+      "url": "/art/v4/gift-five-more-minutes-nightstand-knit-detail.49689e3ed238.svg",
+      "sha256": "49689e3ed238e44755cc40ffd89b406bd5aa77a27dca480212ffeb300eb476ca"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-five-more-minutes-nightstand-knit-silhouette.3c59476366a3.svg",
+      "sha256": "3c59476366a383c9b769bcf92b9e2b3827eb82143d20ca691e0fe49afdf353dd"
+    }
+  },
+  "gift-five-more-minutes-travel-snooze": {
+    "mini": {
+      "url": "/art/v4/gift-five-more-minutes-travel-snooze-mini.81ddcd630998.svg",
+      "sha256": "81ddcd6309983e6bda27fe60cf527e35cfc67ebd0d6ee89a5aeb3638930b66b4"
+    },
+    "card": {
+      "url": "/art/v4/gift-five-more-minutes-travel-snooze-card.a9faafe9eabc.svg",
+      "sha256": "a9faafe9eabc2643ca12e17cfff048713f0e4775a6cf1a0df60519b719b795ca"
+    },
+    "detail": {
+      "url": "/art/v4/gift-five-more-minutes-travel-snooze-detail.5aa8052c3446.svg",
+      "sha256": "5aa8052c34466702c10d1ef35dee0d204f6c692617df05bd332fec29a8cd7af5"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-five-more-minutes-travel-snooze-silhouette.5f2298a76154.svg",
+      "sha256": "5f2298a76154df5d2928dc50a5bef0667a31497ed775402b4b326cff3de57d05"
+    }
+  },
+  "gift-five-more-minutes-porcelain-sunday": {
+    "mini": {
+      "url": "/art/v4/gift-five-more-minutes-porcelain-sunday-mini.ab18a03c912a.svg",
+      "sha256": "ab18a03c912ab0906ceb0f48bca84ae00c96de157b210db7ab2129fdcd788487"
+    },
+    "card": {
+      "url": "/art/v4/gift-five-more-minutes-porcelain-sunday-card.bd50946b3e5f.svg",
+      "sha256": "bd50946b3e5f5f613fb0a7200662ffb75b31bc3873d79771a72af153f11db30f"
+    },
+    "detail": {
+      "url": "/art/v4/gift-five-more-minutes-porcelain-sunday-detail.e5729274ceda.svg",
+      "sha256": "e5729274ceda417208bd08799de2dd0360ff1566bda67fe83ba29415952d2cb2"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-five-more-minutes-porcelain-sunday-silhouette.d6dd503869e0.svg",
+      "sha256": "d6dd503869e0895fbeccff5e94c3719af77edb7e285523725336fab3069c5197"
+    }
+  },
+  "gift-pocket-applause-walnut-encore": {
+    "mini": {
+      "url": "/art/v4/gift-pocket-applause-walnut-encore-mini.6effaaca4863.svg",
+      "sha256": "6effaaca4863d2d40247cea2e9c609f9d6d5920993b23633fbc06ed15d5163cf"
+    },
+    "card": {
+      "url": "/art/v4/gift-pocket-applause-walnut-encore-card.13c908d2cd34.svg",
+      "sha256": "13c908d2cd34954d4cdbb63309bb6a575b8c13de31157c8e123594fdb463e449"
+    },
+    "detail": {
+      "url": "/art/v4/gift-pocket-applause-walnut-encore-detail.878b114645a1.svg",
+      "sha256": "878b114645a1ef34c796bb2cd2577507a911d0668c60971431482da3b0ac2bfb"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-pocket-applause-walnut-encore-silhouette.b560d29f275c.svg",
+      "sha256": "b560d29f275c3b7d778450e004ef2b9c34ce942defbf54ff5acf0ad17c0b2a50"
+    }
+  },
+  "gift-pocket-applause-tin-matinee": {
+    "mini": {
+      "url": "/art/v4/gift-pocket-applause-tin-matinee-mini.3cf6f02b1a26.svg",
+      "sha256": "3cf6f02b1a26d1161c3db35f28558d645476c620ef58e10124a79e3e1e79c00d"
+    },
+    "card": {
+      "url": "/art/v4/gift-pocket-applause-tin-matinee-card.95989523264d.svg",
+      "sha256": "95989523264dd906b426f331a48f0f1cd27444c666a83d53d06a64a6c0960e3e"
+    },
+    "detail": {
+      "url": "/art/v4/gift-pocket-applause-tin-matinee-detail.87e1ba4f8e05.svg",
+      "sha256": "87e1ba4f8e053724e78aa65ecac2623428464bf16c5787eef91cab1957e6e6f6"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-pocket-applause-tin-matinee-silhouette.d425ec5e5777.svg",
+      "sha256": "d425ec5e5777a59fe2440c233cf616e5bafef58c4c57d33946c8c0a89a1bab58"
+    }
+  },
+  "gift-pocket-applause-clear-mechanism": {
+    "mini": {
+      "url": "/art/v4/gift-pocket-applause-clear-mechanism-mini.5808db57f1dc.svg",
+      "sha256": "5808db57f1dc739fac565df99cb3628bbdc0673e7ed8abfe8a1a5ffb7d3ea810"
+    },
+    "card": {
+      "url": "/art/v4/gift-pocket-applause-clear-mechanism-card.b8bedd7112a0.svg",
+      "sha256": "b8bedd7112a06f472f21ba0b9503ddb66000da3a5925c6830431e65587341c06"
+    },
+    "detail": {
+      "url": "/art/v4/gift-pocket-applause-clear-mechanism-detail.347ec5502862.svg",
+      "sha256": "347ec5502862d99e858588680a94bc032d15d1e48b88d10e9536ae39f1f1a4c7"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-pocket-applause-clear-mechanism-silhouette.70e7ca8a2438.svg",
+      "sha256": "70e7ca8a24380fa0bfbdcca63ba79f5049928a12271fbf527b6b15f0c40eb577"
+    }
+  },
+  "gift-still-awake-pager-clear-circuit": {
+    "mini": {
+      "url": "/art/v4/gift-still-awake-pager-clear-circuit-mini.d0ee66e140ed.svg",
+      "sha256": "d0ee66e140edcbc365d9901ab07c8407bdb2fe11f96095543eea96ff95f0e60a"
+    },
+    "card": {
+      "url": "/art/v4/gift-still-awake-pager-clear-circuit-card.e096e769328b.svg",
+      "sha256": "e096e769328b9f5adc5cce688ccfa61865f247b23976b4c1da77024adbc554d5"
+    },
+    "detail": {
+      "url": "/art/v4/gift-still-awake-pager-clear-circuit-detail.6a0d8a20194e.svg",
+      "sha256": "6a0d8a20194ea3b1d2d3e2a07a23750d2fdc2ade354c459a275fcf68dc088d01"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-still-awake-pager-clear-circuit-silhouette.e12f25bc209d.svg",
+      "sha256": "e12f25bc209d56fd29f2cd0e66e49f085bc8fb331f8532420678e5006c067332"
+    }
+  },
+  "gift-still-awake-pager-brushed-aluminium": {
+    "mini": {
+      "url": "/art/v4/gift-still-awake-pager-brushed-aluminium-mini.910c520e5530.svg",
+      "sha256": "910c520e5530c627af0d8e49a1d4e51f211c63b9db63e4a16e70b173fb70c4bc"
+    },
+    "card": {
+      "url": "/art/v4/gift-still-awake-pager-brushed-aluminium-card.6e954e92b891.svg",
+      "sha256": "6e954e92b8914c705d7a29350e3c9d3e9133811d45bcedf8fca34c227ab128cc"
+    },
+    "detail": {
+      "url": "/art/v4/gift-still-awake-pager-brushed-aluminium-detail.5aa54b4f0d50.svg",
+      "sha256": "5aa54b4f0d50d2f0c843440fb21007cd94d7f09a784657868b0ede5d3f9e11a3"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-still-awake-pager-brushed-aluminium-silhouette.7fba1d94446b.svg",
+      "sha256": "7fba1d94446b0d56af182d9e2065428d5dc0aa706f9d8c915508467fc3a60025"
+    }
+  },
+  "gift-still-awake-pager-ivory-rubber": {
+    "mini": {
+      "url": "/art/v4/gift-still-awake-pager-ivory-rubber-mini.030b33363162.svg",
+      "sha256": "030b33363162e0caea49f3b8e1d0bfec382535cc090aba34c73b3cf24b67fb25"
+    },
+    "card": {
+      "url": "/art/v4/gift-still-awake-pager-ivory-rubber-card.1ebd97ba35cf.svg",
+      "sha256": "1ebd97ba35cfede584d2a9a926962e016914c591c47ec0b36c51285a83ee3daa"
+    },
+    "detail": {
+      "url": "/art/v4/gift-still-awake-pager-ivory-rubber-detail.6437b7884c9b.svg",
+      "sha256": "6437b7884c9b73334d5ee4a7154358867ae22bc934f9da95d3aa90e3b6dd2bc0"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-still-awake-pager-ivory-rubber-silhouette.e7c4c57c1ac1.svg",
+      "sha256": "e7c4c57c1ac1520a927531586bcf6a436d8462eef3bf6381ace5c70eaf8d026e"
+    }
+  }
+}

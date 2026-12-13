@@ -28,6 +28,25 @@ function fixture(){
  for(const entry of JSON.parse(readFileSync(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8')).entries)db.exec(readFileSync(new URL('../drizzle/'+entry.tag+'.sql',import.meta.url),'utf8'));
  db.exec("CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,applied_at TEXT NOT NULL);INSERT INTO d1_migrations(name,applied_at) VALUES('0009_realtime_media_policy.sql','2026-11-17');");
  db.prepare('INSERT INTO live_accounts(id,username,display_name,onboarding_complete,created_at,updated_at) VALUES(?,?,?,1,?,?)').run('retained','retained_user','Retained User',now,now);
+ // The restore imports receipts and instances before recreating triggers.
+ // Replaying an opening or redemption during restore would mint extra copies.
+ db.exec(`
+  INSERT INTO capsule_editions(id,families_json) VALUES('fixture','[]');
+  INSERT INTO collectible_capsules(id,account_id,source,period,edition_id,earned_at)
+    VALUES('starter','retained','welcome','onboarding','fixture',10),('week','retained','weekly','period','fixture',11);
+  INSERT INTO capsule_openings(id,capsule_id,instance_id,family_id,model_id,table_version,snapshot,weight,total_weight,discovery,opened_at)
+    VALUES('o1','starter','copy1','pepe-keycap','gift-pepe-desk-green','fixture','{}',5000,10000,'first',12),
+          ('o2','week','copy2','pepe-keycap','gift-pepe-desk-green','fixture','{}',5000,10000,'additional',13);
+  INSERT INTO family_stamp_choices(id,account_id,client_id,family_id,model_id,version,cost,reviewed_balance,instance_id,chosen_at)
+    VALUES('chosen','retained','request','pepe-keycap','gift-pepe-desk-green','choice.1',2,2,'copy3',14);
+  INSERT INTO family_stamp_targets(account_id,family_id,model_id) VALUES('retained','pepe-keycap','gift-pepe-meteor-core');
+  INSERT INTO collectible_discoveries(account_id,model_id,discovered_at)
+    SELECT 'retained',model_id,15 FROM family_stamp_catalogue WHERE family_id='pepe-keycap' AND model_id<>'gift-pepe-desk-green';
+  INSERT INTO profile_preferences(account_id,showcase_scene,showcase_finish) VALUES('retained','bookshelf','pepe-keycap.v1');
+  INSERT INTO cosmetic_profiles(account_id,wishlist_visibility,receiving_scope,wishlist_json)
+    VALUES('retained','private','friends','["family:pepe-keycap"]');
+  INSERT INTO gift_showcase(account_id,slot,instance_id,show_sender,featured) VALUES('retained',0,'copy3',0,1);
+ `);
  db.prepare("INSERT INTO live_communities(id,name,created_by,created_at) VALUES('community','Retained community','retained',?)").run(now);
  db.prepare("INSERT INTO live_memberships(community_id,account_id,role,joined_at) VALUES('community','retained','owner',?)").run(now);
  db.prepare("INSERT INTO live_channels(id,community_id,name,kind,created_at) VALUES('channel','community','general','text',?)").run(now);
@@ -53,6 +72,14 @@ with sqlite3.connect(x['output']) as db:
  assert db.execute('SELECT role FROM live_memberships').fetchone()[0]=='owner'
  assert db.execute('SELECT password_hash FROM auth_credentials').fetchone()[0]=='f'*64
  assert db.execute('SELECT object_key FROM media_assets').fetchone()[0]=='v1/private-object'
+ assert db.execute("SELECT COUNT(*),SUM(amount) FROM family_stamp_ledger WHERE account_id='retained'").fetchone()==(3,0)
+ assert db.execute("SELECT COUNT(*) FROM gift_instances WHERE owner_id='retained'").fetchone()[0]==3
+ assert db.execute("SELECT instance_id FROM family_stamp_choices WHERE id='chosen'").fetchone()[0]=='copy3'
+ assert db.execute("SELECT model_id FROM family_stamp_targets WHERE account_id='retained'").fetchone()[0]=='gift-pepe-meteor-core'
+ assert db.execute("SELECT finish_id FROM family_finishes WHERE account_id='retained'").fetchall()==[('pepe-keycap.v1',)]
+ assert db.execute("SELECT showcase_scene,showcase_finish FROM profile_preferences").fetchone()==('bookshelf','pepe-keycap.v1')
+ assert db.execute("SELECT instance_id,featured FROM gift_showcase").fetchone()==('copy3',1)
+ assert db.execute("SELECT wishlist_visibility,receiving_scope,wishlist_json FROM cosmetic_profiles").fetchone()==('private','friends','["family:pepe-keycap"]')
  assert db.execute('SELECT integer_value FROM backup_type_fixture').fetchone()[0]==9223372036854775807
  assert db.execute('SELECT real_value FROM backup_type_fixture').fetchone()[0]==0.12345678901234568
  assert db.execute('SELECT blob_value FROM backup_type_fixture').fetchone()[0]==bytes([0,1,255,44])

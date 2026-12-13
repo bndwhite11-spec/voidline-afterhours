@@ -73,6 +73,14 @@ cases.push(['a different family submitted from another tab is reconciled without
 cases.push(['skip aborts pending media immediately and a late load never restarts presentation',async()=>{
  const f=fixture({media:'slow'});try{await f.choose();await f.click('[data-cl="open"]');await f.click('[data-cl="skip"]');await wait(()=>f.has('[data-cl-state="result"]'));f.mediaLoad.done({svg:true});await delay(15);assert(f.has('[data-cl-state="result"]'));assert(!f.has('[data-cl="skip"]'));assert.equal(f.opens().length,1);assert.equal(f.announcements.length,1);}finally{f.end();}
 }]);
+cases.push(['slow artwork exposes the receipt and keeps late presentation deliberate',async()=>{
+ const f=fixture({media:'slow'});try{
+  await f.choose();await f.click('[data-cl="open"]');await delay(1050);
+  assert.match(f.text(),/Animation loading/);assert(f.has('[data-cl="display"]'));assert(!f.has('[data-cl="replay"]'));
+  f.mediaLoad.done({svg:true});await wait(()=>f.has('[data-cl="replay"]'));
+  assert.equal(f.opens().length,1);assert.equal(f.announcements.length,1);
+ }finally{f.end();}
+}]);
 cases.push(['unavailable detail retains the named collectible, its receipt and actions',async()=>{
  const f=fixture();try{await f.choose();await f.click('[data-cl="open"]');await wait(()=>f.has('[data-cl-state="result"]'));assert.match(f.text(),/motion could not load/);assert.match(f.text(),/Desk Green/);assert(f.has('[data-cl="view-copy"]'));const img=f.has('.cl-result img');img.dispatchEvent(new f.w.Event('error'));assert(!f.has('.cl-result .cl-art-missing').hidden);assert.match(f.has('.cl-result .cl-art-missing').textContent,/Desk Green/);}finally{f.end();}
 }]);
@@ -108,6 +116,73 @@ cases.push(['Earn displays a guaranteed milestone and checks in only after a del
   await wait(()=>f.main.textContent.includes('Today’s participation is recorded.'));
   assert.equal(f.requests.filter(r=>r.path==='/api/capsules/check-in').length,1);
   assert(!f.has('[data-cl="check-in"]'));
+ }finally{f.end();}
+}]);
+function stampFixture({lost=false,stale=false}={}){
+ const f=fixture({reduced:true});
+ const family={id:'frog',name:'Pepe Keycap',balance:12,targetId:null,models:[
+  {id:'frog-model',name:'Desk Green',cost:2,tier:'Common',discovered:true,copies:3,reserved:1},
+  {id:'frog-rare',name:'Black Opal Eclipse',cost:12,tier:'Mythic',discovered:false,copies:0,reserved:0}
+ ],completion:{modelIds:['frog-model','frog-rare'],earned:false}};
+ const stamps={version:'choice.1',historical:[{familyId:'frog',count:2}],families:[family]};
+ const original=f.host.app.request;
+ const chosen=[];
+ let award;
+ f.host.app.request=async(path,body)=>{
+  if(!path.startsWith('/api/capsules/stamps')){
+   const result=await original(path,body);
+   if(path==='/api/capsules')return {...result,stamps};
+   return result;
+  }
+  f.requests.push({path,body});
+  if(path.endsWith('/target')){family.targetId=body.modelId;return {stamps};}
+  if(path.endsWith('/ack')){stamps.historical=[];return {stamps};}
+  if(path.endsWith('/choose')){
+   chosen.push(body);
+   if(stale){stale=false;family.balance+=1;throw Object.assign(Error('stale'),{code:'review_changed',status:409});}
+   if(!award){
+    award={familyId:body.familyId,modelId:body.modelId,instanceId:'exact-choice',cost:12};family.balance-=12;
+   }
+   if(lost){lost=false;throw Error('Response interrupted');}
+   return {stamps,choice:award};
+  }
+  return {stamps,history:[{modelId:'frog-model',familyId:'frog',source:'opening',amount:1,at:1000,instanceId:'copy-abc'}]};
+ };
+ return {...f,family,chosen};
+}
+cases.push(['stamp catalogue separates reserved copies, free targets, discovery and historical credit',async()=>{
+ const f=stampFixture();try{
+  await f.client.open({surface:'earn'});assert.match(f.main.textContent,/Credit for earlier openings/);
+  await f.click('[data-cl="credit-ack"]');assert.doesNotMatch(f.main.textContent,/Credit for earlier openings/);
+  await f.click('[data-cl="history"]');assert.match(f.text(),/Capsule opened/);
+  await f.click('[data-cl="choices"]');assert.match(f.text(),/3 owned copies · 1 reserved/);
+  await f.click('[data-cl-new-only]');assert.equal(f.has('[data-cl="target"][data-model="frog-model"]'),null);
+  await f.click('[data-cl="target"][data-model="frog-rare"]');
+  assert.equal(f.family.targetId,'frog-rare');assert.equal(f.family.balance,12);
+  assert.match(f.text(),/12 of 12 stamps/);assert.equal(f.chosen.length,0);
+ }finally{f.end();}
+}]);
+for(const mode of ['lost','stale'])cases.push(['exact stamp choice handles '+mode+' response without substitution',async()=>{
+ const f=stampFixture({[mode]:true});try{
+  await f.client.open({surface:'earn'});await f.click('[data-cl="choices"]');
+  await f.click('[data-cl="review-choice"][data-model="frog-rare"]');
+  assert.equal(f.chosen.length,0);assert.match(f.text(),/After choice0 stamps/);
+  await f.click('[data-cl="choose"]');
+  if(mode==='lost')await f.click('[data-cl="retry-choice"]');
+  else {assert.match(f.text(),/confirm again/);assert.match(f.text(),/After choice1 stamp/);await f.click('[data-cl="choose"]');}
+  assert.equal(f.chosen.length,2);assert.equal(f.chosen[0].clientId===f.chosen[1].clientId,mode==='lost');
+  assert.equal(f.chosen[1].modelId,'frog-rare');assert.equal(f.chosen[1].version,'choice.1');
+  assert.equal(f.family.balance,mode==='lost'?0:1);assert.match(f.text(),/Chosen with stamps/);
+  await f.click('[data-cl="view-choice"]');assert.equal(f.browserMoves.at(-1)[2],'exact-choice');
+ }finally{f.end();}
+}]);
+cases.push(['aggregate copy cards navigate to paged per-model instances',async()=>{
+ const f=fixture();try{
+  const original=f.host.summary;f.host.summary=()=>({...original(),arrivalModelIds:['frog-model']});
+  await f.client.open({surface:'copies'});assert.equal(f.main.querySelectorAll('[data-cl="copies"]').length,1);
+  assert.match(f.main.textContent,/212 owned copies/);await f.click('[data-cl="copies"]');
+  assert(f.requests.some(r=>r.path.includes('catalogId=frog-model')));await f.click('[data-cl="copy"]');
+  assert.equal(f.browserMoves.at(-1)[2],'owned-a');
  }finally{f.end();}
 }]);
 (async()=>{let pass=0;for(const [name,test] of cases){try{await test();pass++;console.log('PASS '+name);}catch(e){process.exitCode=1;console.error('FAIL '+name,e);}}console.log(pass+'/'+cases.length+' collector interactions passed in jsdom with controlled HTTP and motion.');})();

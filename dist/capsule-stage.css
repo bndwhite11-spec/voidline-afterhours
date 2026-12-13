@@ -1,12 +1,58 @@
-.vc-capsule-stage { pointer-events:none; display:grid; place-items:center; width:min(17rem,90%); aspect-ratio:208/166; margin-inline:auto; }
-.vc-capsule-stage svg { display:block; width:100%; height:100%; overflow:visible; }
-.vc-capsule-stage .vc-case-latch { transform-origin:122px 87px; }
-.vc-capsule-stage .vc-case-lid { transform-origin:42px 65px; }
-.vc-capsule-stage.is-open .vc-case-latch { animation:vc-latch-release .18s ease-out both; }
-.vc-capsule-stage.is-open .vc-case-lid { animation:vc-lid-open .52s .12s cubic-bezier(.22,.67,.2,1) both; }
-.vc-capsule-stage.is-open { animation:vc-set-down .36s .55s ease-in both; }
-.vc-capsule-stage.is-rest { visibility:hidden; }
-@keyframes vc-latch-release { to { transform:translate(0,3px) rotate(18deg) scaleY(.61); } }
-@keyframes vc-lid-open { 16% { transform:translateY(1px); } to { transform:skewX(-32deg) scaleY(-.83); } }
-@keyframes vc-set-down { to { transform:translateY(16%) scale(.83); opacity:0; } }
-@media (prefers-reduced-motion:reduce) { .vc-capsule-stage.is-open,.vc-capsule-stage.is-open * { animation:none!important; } .vc-capsule-stage.is-open { visibility:hidden; } }
+.vc-capsule-stage { pointer-events:none; display:grid;place-items:center; width:min(17rem,100%); aspect-ratio:208/166; margin-inline:auto; }
+.vc-capsule-stage svg { display:block;width:100%;height:100%;overflow:hidden;stroke-linejoin:round;stroke-linecap:round }
+.vc-capsule-stage g { transform-box:view-box }
+.vc-capsule-stage.is-rest {visibility:hidden}
+.vc-capsule-stage.is-open {animation:vc-set-down .21s .57s ease-in both}
+.vc-capsule-stage.is-open g[class] {animation:var(--vc-motion,none) var(--vc-duration,.32s) var(--vc-delay,.17s) cubic-bezier(.2,.7,.23,1) both}
+.vc-case-lid {--vc-motion:vc-lid-open;--vc-duration:.38s;transform-origin:28px 65px}
+.vc-case-latch {--vc-motion:vc-unlock;transform-origin:122px 101px;--vc-delay:0s;--vc-duration:.16s}
+.vc-case-clip-a,.vc-case-clip-b {--vc-motion:vc-unlock;transform-origin:7px 18px;--vc-delay:0s;--vc-duration:.14s}
+.vc-case-clip-b {--vc-delay:.06s}
+.vc-case-dome {--vc-motion:vc-lift;transform-origin:104px 60px;--vc-delay:.2s}
+.vc-case-stem,.vc-case-insert {--vc-motion:vc-rise;--vc-delay:.43s;--vc-duration:.18s}
+.vc-case-seal {--vc-motion:vc-peel;transform-origin:92px 67px;--vc-duration:.19s;--vc-delay:0s}
+.vc-case-front {--vc-motion:vc-fold;transform-origin:69px 95px;--vc-delay:.21s}
+.vc-case-flap-left {--vc-motion:vc-flap-left;transform-origin:28px 72px;--vc-delay:.29s}
+.vc-case-flap-right {--vc-motion:vc-flap-right;transform-origin:182px 76px;--vc-delay:.32s}
+.vc-case-lining,.vc-case-padding {--vc-motion:vc-relax;transform-origin:105px 78px;--vc-delay:.42s}
+.vc-case-band {--vc-motion:vc-band;--vc-delay:.15s}
+.vc-case-restraint {--vc-motion:vc-fold;transform-origin:78px 118px;--vc-delay:.29s}
+.vc-case-sleeve {--vc-motion:vc-slide;--vc-delay:.2s;--vc-duration:.43s}
+.vc-case-ribbon {--vc-motion:vc-pull;--vc-delay:0s;--vc-duration:.24s}
+.vc-case-zip {--vc-motion:vc-zip;--vc-delay:0s;--vc-duration:.26s}
+.vc-capsule-stage:has(.vc-case-zip) .vc-case-lid {--vc-delay:.26s}
+.vc-case-bow {--vc-motion:vc-bow;transform-origin:101px 63px;--vc-delay:0s}
+.vc-case-confetti {--vc-motion:vc-confetti;transform-origin:104px 60px;--vc-duration:.45s}
+.vc-case-rosette {--vc-motion:vc-rosette;transform-origin:107px 62px;--vc-delay:0s;--vc-duration:.38s}
+@keyframes vc-unlock { to {transform:translateY(2px) rotate(20deg) scaleY(-.65)} }
+/* Rotate the foreshortened lid around a hinge that rises 18 units over 112. */
+@keyframes vc-lid-open { 32% {transform:skewY(-9deg) scaleY(.36) skewY(9deg)} to {transform:skewY(-9deg) scaleY(-1.05) skewY(9deg)} }
+@keyframes vc-lift { 28% {transform:translateY(-8px)} to {transform:translate(22px,-25px);opacity:0} }
+@keyframes vc-rise {from{transform:translateY(7px)}to{transform:translateY(-6px)}}
+@keyframes vc-peel {to {transform:translate(-6px,-4px) rotate(-34deg) scaleY(-.6);opacity:0}}
+@keyframes vc-fold {to{transform:skewY(-9deg) scaleY(-1.25) skewY(9deg)}}
+@keyframes vc-flap-left {to{transform:skewY(29deg) scaleX(-.52) skewY(-29deg)}}
+@keyframes vc-flap-right {to{transform:skewY(29deg) scaleX(-.52) skewY(-29deg)}}
+@keyframes vc-relax {50%{transform:scale(1.04,1.18)}to{transform:scale(1.02,1.04)}}
+@keyframes vc-band {to{transform:translate(21px,-12px);opacity:0}}
+@keyframes vc-slide {to{transform:translate(77px,-16px);opacity:0}}
+@keyframes vc-pull {to{transform:translate(-19px,8px)}}
+@keyframes vc-zip {33%{transform:translate(35px,19px)}85%{transform:translate(137px,-4px)}to{transform:translate(125px,-17px);opacity:0}}
+@keyframes vc-bow {60%{transform:scale(1.25,.55)}to{transform:translateY(-13px) scale(1.3,.22);opacity:0}}
+@keyframes vc-confetti {from{opacity:0;transform:scale(.5)}35%{opacity:1}to{opacity:0;transform:translateY(-30px) rotate(-6deg) scale(1.32)}}
+@keyframes vc-rosette {from{transform:scale(.35)}60%{transform:scale(1.03) rotate(14deg)}to{transform:translateY(-8px);opacity:0}}
+@keyframes vc-set-down {to{transform:translateY(10%) scale(.94);opacity:0}}
+.vc-wrapping { position:relative; overflow:hidden; isolation:isolate }
+.vc-wrapping > .vc-capsule-stage { position:absolute; inset:0; width:min(96%,20rem); height:100%; margin:auto; z-index:2 }
+.vc-wrapping.vc-covered .va-asset,.vc-wrapping.vc-covered .va-scene { visibility:hidden }
+.vc-wrapping:not(.vc-covered) .va-asset {animation:vc-lift-in .18s both}
+@keyframes vc-lift-in {from{opacity:0;transform:translateY(3%)}to{opacity:1;transform:none}}
+/* Avoid showing a ghost image of the result while the artwork is prepared. */
+.cl-reveal[data-cl-state=committed] .cl-art {opacity:0}
+.cl-reveal .cl-art.cl-art-lg {transform:none;transition:opacity .19s .42s ease}
+.cl-reveal[data-cl-state] .cl-reveal-box[data-cl-packing] {align-self:center;transition:none;transform:none;opacity:1;overflow:hidden}
+html.vh-reduced-motion .vc-capsule-stage.is-open,html.vh-reduced-motion .vc-wrapping>* {animation:none!important}
+@media(prefers-reduced-motion:reduce){
+ .vc-capsule-stage.is-open,.vc-capsule-stage.is-open *,.vc-wrapping>* {animation:none!important}
+ .vc-capsule-stage.is-open {visibility:hidden}
+}

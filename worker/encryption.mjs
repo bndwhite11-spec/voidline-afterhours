@@ -90,6 +90,38 @@ export function createEncryptionService({now=()=>Date.now(),fetcher=(...args)=>f
         AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE (b.blocker_id=me.account_id AND b.blocked_id=target.account_id) OR (b.blocker_id=target.account_id AND b.blocked_id=me.account_id)) LIMIT 1`,user.id,config.homeserver,user.sessionId,device,peer).first();
     need(allowed,403,'call_unavailable','This device cannot call that participant.');return json({allowed:true});
    }
+   // No note, display phrase or Matrix credentials cross this endpoint. A
+   // receipt names the immutable participants, even after another transfer.
+   if(path.length===1&&path[0]==='gift-route'&&request.method==='POST'){
+    const body=await bodyJSON(request);await validateSessionMutation(request,user,body);
+    const {requestId,catalogId,recipientId,deviceId,thankYou}=body;
+    need(Object.keys(body).every(k=>['expectedAccountId','requestId','catalogId','recipientId','deviceId','thankYou'].includes(k))&&
+      [requestId,catalogId,recipientId,deviceId].every(value=>typeof value==='string'&&value.length>0&&value.length<=255)&&typeof thankYou==='boolean',
+      400,'invalid_receipt','Choose a confirmed gift request.');
+    await authRateLimit(request,db,'gift-route',30,now(),user.id);
+    const sender=thankYou?recipientId:user.id,receiver=thankYou?user.id:recipientId;
+    const peer=await q(db,`SELECT target.matrix_user_id FROM matrix_account_links me
+      JOIN matrix_enrollment_issues own ON own.account_id=me.account_id
+      JOIN matrix_account_links target ON target.homeserver_origin=me.homeserver_origin AND target.account_id<>me.account_id
+      JOIN live_accounts other ON other.id=target.account_id
+      JOIN auth_sessions s ON s.id=own.session_id AND s.account_id=me.account_id
+      WHERE me.account_id=? AND me.homeserver_origin=? AND me.matrix_user_id=? AND me.verified_at IS NOT NULL
+       AND s.id=? AND s.revoked_at IS NULL AND s.expires_at>? AND own.state='confirmed' AND own.matrix_device_id=?
+       AND target.account_id=? AND target.verified_at IS NOT NULL AND other.account_status='active'
+       AND EXISTS(SELECT 1 FROM social_requests r WHERE r.state='accepted' AND
+         ((r.sender_id=me.account_id AND r.recipient_id=target.account_id) OR (r.sender_id=target.account_id AND r.recipient_id=me.account_id)))
+       AND NOT EXISTS(SELECT 1 FROM social_blocks b WHERE (b.blocker_id=me.account_id AND b.blocked_id=target.account_id)
+         OR (b.blocker_id=target.account_id AND b.blocked_id=me.account_id))
+       AND (EXISTS(SELECT 1 FROM cosmetic_gifts g WHERE g.id=? AND g.sender_id=? AND g.recipient_id=? AND g.catalog_id=?
+          AND (g.state='opened' OR (?=0 AND g.state='pending')))
+        OR EXISTS(SELECT 1 FROM gift_transfers t JOIN gift_instances i ON i.id=t.instance_id
+          WHERE t.id=? AND t.sender_id=? AND t.recipient_id=? AND i.catalog_id=?
+          AND (t.state='accepted' OR (?=0 AND t.state='pending' AND (t.expires_at IS NULL OR t.expires_at>?)))))
+      LIMIT 1`,user.id,config.homeserver,identity.userId,user.sessionId,now(),deviceId,recipientId,
+      requestId,sender,receiver,catalogId,Number(thankYou),requestId,sender,receiver,catalogId,Number(thankYou),now()).first();
+    need(peer,403,'gift_route_unavailable','A private dedication needs an eligible receipt and two enrolled friends.');
+    return json({peer:peer.matrix_user_id,self:identity.userId});
+   }
    if(path.length===1&&path[0]==='recipient'&&request.method==='GET'){
     const username=normalizeUsername(url.searchParams.get('username'));
     const target=await q(db,`SELECT a.id,a.username,a.display_name,l.matrix_user_id FROM live_accounts a JOIN matrix_account_links l ON l.account_id=a.id AND l.verified_at IS NOT NULL AND l.homeserver_origin=? WHERE a.username=? AND a.account_status='active' AND EXISTS(SELECT 1 FROM social_requests r WHERE r.state='accepted' AND ((r.sender_id=? AND r.recipient_id=a.id) OR(r.recipient_id=? AND r.sender_id=a.id))) AND NOT EXISTS(SELECT 1 FROM social_blocks b WHERE(b.blocker_id=? AND b.blocked_id=a.id) OR(b.blocker_id=a.id AND b.blocked_id=?))`,config.homeserver,username,user.id,user.id,user.id,user.id).first();
