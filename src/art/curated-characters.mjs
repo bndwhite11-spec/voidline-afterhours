@@ -5,6 +5,7 @@ import {telegramCharacters} from './telegram-characters.mjs';
 import {makeLegacyRevision} from './legacy-rig.mjs';
 
 const group=(name,svg)=>`<g data-part="${name}">${svg}</g>`;
+const effect=(name,svg)=>`<g data-part="${name}" opacity="0">${svg}</g>`;
 const path=(d,fill,stroke='none',width=1)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
 const line=(d,color,width=1.5)=>path(d,'none',color,width);
 const ellipse=(cx,cy,rx,ry,fill)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
@@ -33,10 +34,12 @@ function doomerBody(p){
  const feet=path('M69 190q-18 14-11 28 6 13 23 10l32-11 6-15-17-15Z',coat,ink,2.6)+path('M142 196q14-9 35-2l18 14q10 13-3 18-13 7-33-2l-22-10Z',coat,ink,2.6)+line('M61 217q9 10 25 5l16-5m60 5q16 8 29-1','#9b9790',1.5);
  const torso=path('M82 130q8-17 30-20l24-2q23 1 41 19 15 21 20 46 4 19-15 24l-11 11q-36 15-80-2l-9-10-13-1q-15-8-9-25Z',coat,ink,2.8)+
   path('M77 144q16-21 42-17 17 5 31-3l20-4q-3 18-21 29-23 15-43 2Z','#353f40','#4b5451',1.4)+
-  path('M95 151q3 18 0 26l-14 12-14-2q-5-5-2-11l10-23Z',coat,ink,1.4)+path('M159 149q-2 15-5 23l14 15 17 2 7-9q-6-20-18-30Z',coat,ink,1.4)+
-  path('m92 175 9-4 12 8 1 8-10 5-19-9Z','#c6b8a3','#655f55',1.5)+path('m157 173 9 3 7 6-16 8-12-3 1-6Z','#ccbea9','#655f55',1.5)+line('m91 180 8 4m-3-6 8 5m53 0 8-4m-9 8 10-5','#927f6b',1)+
+  group('doomer-sleeve',path('M95 151q3 18 0 26l-14 12-14-2q-5-5-2-11l10-23Z',coat,ink,1.4)+
+   group('doomer-hand',path('m92 175 9-4 12 8 1 8-10 5-19-9Z','#c6b8a3','#655f55',1.5)+line('m91 180 8 4m-3-6 8 5','#927f6b',1)))+
+  path('M159 149q-2 15-5 23l14 15 17 2 7-9q-6-20-18-30Z',coat,ink,1.4)+
+  path('m157 173 9 3 7 6-16 8-12-3 1-6Z','#ccbea9','#655f55',1.5)+line('m157 183 8-4m-9 8 10-5','#927f6b',1)+
   path('m110 170 32-1 8 21q-18 8-41 2Z','#434c4b','#303a3a',1.4)+line('m112 173 6 7m23-8-7 8m-33 18q29 10 57 0','#79817a',1.1)+
-  line('m111 140 3 19m24-20-2 17','#aeab94',1.9)+path('m113 157 3 0v5h-3Zm21-2h3l-1 5h-3Z','#b59366');
+  group('doomer-cords',line('m111 140 3 19m24-20-2 17','#aeab94',1.9)+path('m113 157 3 0v5h-3Zm21-2h3l-1 5h-3Z','#b59366'));
  return `<defs>${defs}</defs>`+ellipse(127,226,77,7,'#222a30')+feet+torso+head;
 }
 
@@ -56,8 +59,12 @@ function helmetBody(p){
   path('M157 145q18-8 36-23l4 25-15 39-17 7-25-12Z',steel,ink,2.2)+path('m168 151 20-13-6 31-15 18-12-6Z','#7e908a')+
   path('M83 69q25-32 58-25 40 5 54 44l-8 13q-12-31-42-42-31-11-62 10Z','#c7cfc3')+line('M134 44q21 16 29 47m-33-44q16 14 24 37','#526b70',2)+
   group('foam-crest',path('m94 55 4-20 10 4 7-15 11 6 14-11 3 12 18-1-4 14 14 5-10 9-21-6-26 0Z',jade,'#324e47',2)+line('m103 46 13-7 7 3 16-10m-23 17 28-7 7 2','#bbccb2',1.4))+
-  visor+ellipse(181,121,11,11,'#334446')+ellipse(181,120,8,8,brass)+line('m177 123 8-7','#57513f',2.25)+screws+
-  path('m156 68 16 6-3 8-15-6Z','#aeb6a0','#727e70',.9)+line('m157 71 12 5','#d5d9c5',1.3);
+  effect('helmet-peek',
+   ellipse(98,145,5,9,'#fff2ac')+ellipse(121,142,5,9,'#fff2ac')+
+   group('helmet-glance',ellipse(98,146,2.6,5,ink)+ellipse(121,143,2.6,5,ink)))+
+  visor+group('visor-hinge',ellipse(181,121,11,11,'#334446')+ellipse(181,120,8,8,brass)+line('m177 123 8-7','#57513f',2.25))+screws+
+  path('m156 68 16 6-3 8-15-6Z','#aeb6a0','#727e70',.9)+line('m157 71 12 5','#d5d9c5',1.3)+
+  effect('visor-click',line('m92 203-6 9m16-7-1 10m13-9 3 9','#e4c685',3));
 }
 
 const motion=(duration,...layers)=>({duration,layers});
@@ -65,34 +72,89 @@ const doomer=makeLegacyRevision('gift-pocket-doomer',gifts['gift-pocket-doomer']
  body:doomerBody,
  silhouette:path('M69 87q-6-18 8-45 12-20 44-19 30-8 50 9 3 8 3 15 13 13 4 38l-4 17-12 17 13 9q20 29 24 51 3 13-10 19 16 17 8 26-12 12-46-1l-27-7-22 2q-28 15-40 7-13-8-2-29-13-7-4-30l16-34 18-15-13-18Z','#161e24'),
  mini:path('M4 19q0-4 4-6h8q4 2 5 7l-2 2-5-1-3 1-3-1-4 1-2-2Z','#485452','#19262a',.85)+path('M6 7q4-3 12-2l1 5-2 4-4 2-5-2-2-4Z','#d0c2ad','#665d54',.7)+path('M5 8q0-6 5-6 6-2 8 1l2 5-2 1q-6-2-13 1Z','#3e4c4c','#1e2d31',.8)+line('M6 7q7-3 12 0','#89938a',1)+line('m8 10 3-.4m3 0 3-.3m-6 4 3-.5','#4c514b',.9)+line('m5 18 4 1 2-1m4 1 3-1','#b4b1a0',.9),
- motion:motion(1680,track('doomer-nod',[126,134],{at:.16,rotate:-1.3,y:-.4},{at:.41,rotate:7.2,y:3.8},{at:.56,rotate:7.7,y:4},{at:.79,rotate:-1.2,y:-.6}),track('doomer-beanie',[123,75],{at:.22,rotate:1},{at:.44,rotate:-2,y:-.8},{at:.59,rotate:1.8,y:1.3},{at:.81,rotate:-.5}),track('doomer-eye',[120,96],{at:.23,scaleY:.95},{at:.4,scaleY:.55},{at:.64,scaleY:.84})),
- storyboard:'The heavy skull tips into the collar on a sewn neck seam. The wool cap lags a fraction and settles back over the eyes.'
+ motion:motion(2670,
+  track('doomer-eye',[120,96],{at:.1,x:-5},{at:.23,x:-4,scaleY:.16},{at:.3,x:-3},{at:.54,x:-2},{at:.66,scaleY:.1},{at:.79,scaleY:.18},{at:.85}),
+  track('doomer-nod',[126,134],{at:.12,rotate:3,y:2},{at:.31,rotate:-10,y:-4},{at:.53,rotate:-8,y:-3},{at:.72,rotate:9,y:7},{at:.8,rotate:8,y:6},{at:.92,rotate:-2}),
+  track('doomer-sleeve',[82,151],{at:.13,rotate:-5},{at:.32,rotate:159},{at:.43,rotate:144},{at:.52,rotate:156},{at:.71,rotate:-3},{at:.78,rotate:2}),
+  track('doomer-hand',[90,180],{at:.18},{at:.33,rotate:45},{at:.42,rotate:4},{at:.5,rotate:45},{at:.6,rotate:-5},{at:.73}),
+  track('doomer-cords',[124,140],{at:.2,rotate:-10},{at:.36,rotate:17},{at:.48,rotate:-8},{at:.63,rotate:9},{at:.76,rotate:-14,y:3},{at:.85,rotate:6}),
+  track('doomer-beanie',[123,75],{at:.15,rotate:-2},{at:.33,rotate:4,y:2},{at:.48,rotate:-2},{at:.7,rotate:-5,y:-4},{at:.77,rotate:3,y:4,scaleY:.92},{at:.88,y:-2,scaleY:1.03})),
+ storyboard:'He looks sideways, pulls a sleeve out of his pocket and gives a small two-beat wave. His chin sinks into the hood, then the wool and drawstrings settle.'
 });
 const helmet=makeLegacyRevision('gift-larp-helmet',telegramObjects['gift-larp-helmet'],{
  body:helmetBody,
  silhouette:path('M57 107q0-37 31-53l6-3 4-15 10 3 7-15 11 6 14-11 3 12 18-1-4 14 14 5-5 4q41 20 40 83l-2 27-19 30-18 4-20-8-34 13-37-20-18-34Z','#1a242a'),
  mini:path('M4 11q0-6 6-7 8-1 10 5 2 6-1 11l-4 1-2-2-4 2-5-3Z','#94aaa7','#283b40',.85)+path('m7 5 1-2 2 1 2-3 2 1 3-1-1 3 3 1-3 1Z','#779983','#3e6058',.6)+path('m4 11 11 1 4-1-1 3-3 1-5 5-5-3Z','#c2cebf','#475d5d',.6)+path('m4.6 12.4 10.7 1.1-2 1-8-.8Z','#273c40')+ellipse(18,12,1.2,1.2,'#cfaf70'),
- motion:motion(1730,track('visor',[181,120],{at:.16,rotate:-2},{at:.43,rotate:36},{at:.53,rotate:39},{at:.64,rotate:36},{at:.81,rotate:-2.5},{at:.89,rotate:1}),track('foam-crest',[135,50],{at:.4,rotate:1.8},{at:.53,rotate:-1.5},{at:.76,rotate:.7},{at:.87,rotate:-1})),
- storyboard:'The steel faceplate lifts around the visible brass bolt. A complete quilted cavity sits behind it. The faceplate meets the lower stop and the glued crest flexes once.'
+ motion:motion(2420,
+  track('visor',[181,120],{at:.1,rotate:-2},{at:.32,rotate:47},{at:.41,rotate:43},{at:.66,rotate:44},{at:.735,rotate:33},{at:.815},{at:.858,rotate:6},{at:.91}),
+  track('visor-hinge',[181,120],{at:.1,rotate:-2},{at:.32,rotate:47},{at:.41,rotate:43},{at:.66,rotate:44},{at:.735,rotate:33},{at:.815},{at:.858,rotate:6},{at:.91}),
+  track('helmet-peek',[110,144],{at:.31,opacity:0,scaleY:.1},{at:.37,opacity:1,scaleY:1.1},{at:.45,opacity:1},{at:.485,opacity:1,scaleY:.1},{at:.52,opacity:1},{at:.66,opacity:1},{at:.71,opacity:0,scaleY:.1}),
+  track('helmet-glance',[108,144],{at:.39,x:-2},{at:.51,x:-2},{at:.55,x:2},{at:.64,x:2},{at:.69,y:-2}),
+  track('foam-crest',[135,51],{at:.24},{at:.34,rotate:8,scaleY:.89},{at:.44,rotate:-4},{at:.55},{at:.79},{at:.83,rotate:-9,scaleY:.68},{at:.88,rotate:5,scaleY:1.14},{at:.94,rotate:-2,scaleY:.94}),
+  track('visor-click',[104,199],{at:.81,opacity:0,scaleX:.4,scaleY:.2},{at:.84,opacity:1},{at:.91,opacity:0,y:8,scaleX:1.6})),
+ storyboard:'The brass hinge lifts the visor. A pair of eyes blinks in the lining, looks both ways and ducks out of sight. The plate clacks shut and its foam crest folds under the impact.'
 });
 const crystal=makeLegacyRevision('gift-spook-crystal',telegramObjects['gift-spook-crystal'],{
  body:p=>telegramObjects['gift-spook-crystal'].body(p)+group('crystal-inner-reflection',line('m146 123-11 7m21 22-8 9','#e1e9d7',1.5)),
- motion:motion(1580,track('crystal-paper-specter',[129,159],{at:.16,y:1.4,rotate:-3},{at:.44,y:-7,rotate:9,scaleX:.82},{at:.68,y:-2,rotate:4},{at:.84,y:.7,rotate:-1.6}),track('crystal-specter-tail',[130,164],{at:.28,rotate:3},{at:.52,rotate:-11},{at:.72,rotate:3},{at:.86,rotate:-.8}),track('crystal-inner-reflection',[144,138],{at:.2,x:-1},{at:.48,x:1.5,y:-2,opacity:.48},{at:.78,x:.6})),
- storyboard:'A folded apparition turns inside the transparent inclusion. The paper tail follows its body; the cut mineral stays in place.'
+ motion:motion(2840,
+  track('crystal-paper-specter',[129,155],{at:.18,y:6,scaleY:.82},{at:.37,x:-11,y:-49,rotate:-14,scaleX:1.34,scaleY:1.5},{at:.52,x:13,y:-65,rotate:14,scaleX:1.6,scaleY:1.6},{at:.64,x:18,y:-56,rotate:5,scaleX:1.5,scaleY:1.42},{at:.78,y:3,scaleY:.87},{at:.86,y:-3}),
+  track('crystal-specter-tail',[131,165],{at:.21,rotate:12},{at:.39,rotate:-23},{at:.54,rotate:35},{at:.68,rotate:-8},{at:.79,rotate:19},{at:.88,rotate:-6}),
+  track('crystal-inner-reflection',[144,138],{at:.14,x:-12,opacity:.3},{at:.25,x:8,y:-5,opacity:0},{at:.76,opacity:0},{at:.87,x:-10,y:5,opacity:1}),
+  track('shard-left-shoulder',[81,161],{at:.12,rotate:3},{at:.32,rotate:-21,x:-5},{at:.68,rotate:-17},{at:.86,rotate:2},{at:.91}),
+  track('shard-right-shoulder',[155,164],{at:.14,rotate:-2},{at:.36,rotate:23,x:5},{at:.66,rotate:18},{at:.84,rotate:-2},{at:.9}),
+  track('shard-crown',[127,118],{at:.16,y:4},{at:.39,y:-16,rotate:-17,x:-11},{at:.63,y:-11,rotate:-13,x:-7},{at:.83,y:4},{at:.91,y:-1}),
+  track('shard-core',[128,185],{at:.13},{at:.31,scaleY:.36,opacity:.35},{at:.71,scaleY:.38,opacity:.4},{at:.81,scaleY:1.03}),
+  track('crystal-ribbon-left',[77,184],{at:.16},{at:.4,rotate:-28},{at:.57,rotate:-12},{at:.75,rotate:6},{at:.87,rotate:-5}),
+  track('crystal-ribbon-right',[161,209],{at:.2},{at:.44,rotate:14},{at:.64,rotate:23},{at:.82,rotate:-4},{at:.91,rotate:2}),
+  track('crystal-paper-chips',[132,150],{at:.2,y:6},{at:.43,y:-15,rotate:-8,scaleX:1.2},{at:.66,y:-6,rotate:8,scaleX:1.16},{at:.86,y:5})),
+ storyboard:'The amethyst shoulders peel apart as the jade window folds down. A paper ghost slips out, banks across the crown trailing a curled tail and dives back before the facets close.'
 });
-const candyLean=[{at:.15,rotate:1},{at:.41,rotate:-6.4},{at:.6,rotate:1.9},{at:.82,rotate:-.7}];
 const candy=makeLegacyRevision('gift-brainrot-pop',telegramCharacters['gift-brainrot-pop'],{
- motion:motion(1600,...['brain-core','brain-lobe-left','brain-lobe-right'].map(n=>track(n,[137,173],...candyLean)),track('brain-wrapper-left',[118,188],{at:.19,rotate:1.2},{at:.41,rotate:-5},{at:.66,rotate:1.6}),track('brain-wrapper-right',[131,188],{at:.2,rotate:-1.3},{at:.49,rotate:6.1},{at:.72,rotate:-1.7})),
- storyboard:'Both molded sugar hemispheres and their lime seam tip together from the stick insertion. The pleats on either side of the tied wrapper flutter after the candy settles.'
+ motion:motion(2500,
+  track('brain-wrapper-left',[119,188],{at:.1,rotate:7},{at:.24,rotate:-21,scaleY:.8},{at:.4,rotate:-11},{at:.57,rotate:-16},{at:.77,rotate:9},{at:.87,rotate:-5},{at:.95,rotate:2}),
+  track('brain-wrapper-right',[133,189],{at:.14,rotate:-6},{at:.28,rotate:21,scaleY:.83},{at:.44,rotate:12},{at:.6,rotate:18},{at:.8,rotate:-10},{at:.9,rotate:4}),
+  track('brain-wrapper-knot',[126,193],{at:.13,scaleX:.8,rotate:9},{at:.26,scaleX:1.18,rotate:-7},{at:.56,scaleX:1.09},{at:.76,scaleX:.9,rotate:6},{at:.88,rotate:-3}),
+  track('brain-lobe-left',[124,165],{at:.16,rotate:4},{at:.36,rotate:-13,x:-3},{at:.56,rotate:-8,x:-2},{at:.71,rotate:2},{at:.77,rotate:-2},{at:.85}),
+  track('brain-lobe-right',[124,165],{at:.16,rotate:4},{at:.25,rotate:1},{at:.41,rotate:13,x:4},{at:.56,rotate:16,x:3},{at:.71,rotate:2},{at:.79,rotate:-2},{at:.88}),
+  track('brain-core',[127,154],{at:.16,rotate:4,scaleY:.88},{at:.4,scaleX:1.68,scaleY:1.17},{at:.49,scaleX:1.36,scaleY:1.29},{at:.58,rotate:4,scaleX:1.53,scaleY:1.16},{at:.71,rotate:2,scaleX:.68,scaleY:.91},{at:.82,scaleY:1.06}),
+  track('brain-stick',[151,164],{at:.16,rotate:4},{at:.37,rotate:-6},{at:.56,rotate:5},{at:.74,rotate:-4},{at:.85,rotate:2})),
+ storyboard:'The wax paper twists open one pleat at a time. Two sugar shells part around their common base, squeezing out a stripe of lime. They snap together and the stick and pleats shiver.'
 });
 const cap=makeLegacyRevision('gift-larp-cap',telegramObjects['gift-larp-cap'],{
- body:p=>telegramObjects['gift-larp-cap'].body(p)+path('m87 86 36-8 3 26-17 17-19-10Z','#b1a786','#6b725b',1.6)+`<path d="m91 89 29-7 2 20-14 14-15-8Z" fill="none" stroke="#e1d9b8" stroke-width="1.25" stroke-dasharray="2 2"/>`+path('m98 99 3-5 4 3 3-8 4 6 5-5-2 13-14 4Z','#465f55')+line('m101 109 16-4','#715940',1.4),
- motion:motion(1470,track('cap-brim',[150,155],{at:.15,rotate:1.5},{at:.41,rotate:9,scaleY:.91},{at:.66,rotate:-2,scaleY:1.01},{at:.83,rotate:.7})),
- storyboard:'The bound brim tips from its sewn root and flexes back. The crown and its embroidered guild patch hold their shape.'
+ body:p=>{
+  // Anchor the patch and pin inside the moving canvas, ahead of the brim.
+  const shield=path('m87 86 36-8 3 26-17 17-19-10Z','#b1a786','#6b725b',1.6)+`<path d="m91 89 29-7 2 20-14 14-15-8Z" fill="none" stroke="#e1d9b8" stroke-width="1.25" stroke-dasharray="2 2"/>`+group('cap-insignia',path('m98 99 3-5 4 3 3-8 4 6 5-5-2 13-14 4Z','#465f55'))+line('m101 109 16-4','#715940',1.4)+
+   effect('cap-stitch-glint',path('m109 78 2 8 7 3-7 2-2 7-2-7-7-2 7-3Z','#fff7ce'));
+  return telegramObjects['gift-larp-cap'].body(p)
+   .replace('<path d="m188 103',shield+'<g data-part="cap-pin"><path d="m188 103')
+   .replace('<g data-part="cap-top-button">','</g><g data-part="cap-top-button">');
+ },
+ motion:motion(2460,
+  track('cap-brim',[150,156],{at:.15,rotate:-6,scaleY:.88},{at:.35,rotate:15,scaleY:.69,y:-2},{at:.53,rotate:13,scaleY:.76},{at:.71,rotate:-8,scaleY:1.08},{at:.8,rotate:3},{at:.9,rotate:-1}),
+  track('cap-top-button',[130,49],{at:.16,y:1,scaleY:.6},{at:.34,y:-2,scaleY:1.5,rotate:7},{at:.46,y:1},{at:.67,y:-1},{at:.74,y:1,scaleY:.75},{at:.84,scaleY:1.18}),
+  track('cap-crown',[137,151],{at:.14,rotate:-3,scaleY:.89},{at:.34,rotate:7,scaleY:1.09},{at:.53,rotate:6,scaleY:1.05},{at:.7,rotate:-4,scaleY:.91},{at:.82,rotate:2,scaleY:1.025},{at:.92,scaleY:.99}),
+  track('cap-back-panel',[159,159],{at:.17,rotate:-3,scaleY:.92},{at:.37,rotate:8,scaleY:1.04},{at:.55,rotate:6,scaleY:1.03},{at:.73,rotate:-3,scaleY:.92},{at:.85,rotate:1}),
+  track('cap-pin',[185,104],{at:.2,rotate:16},{at:.37,rotate:-27},{at:.48,rotate:13},{at:.58,rotate:-7},{at:.74,rotate:28},{at:.82,rotate:-13},{at:.9,rotate:6}),
+  track('cap-reflection',[137,151],{at:.14,rotate:-3,scaleY:.89,opacity:.12},{at:.34,rotate:7,scaleY:1.09,opacity:.46},{at:.53,rotate:6,scaleY:1.05,opacity:.25},{at:.7,rotate:-4,scaleY:.91,opacity:.09},{at:.82,rotate:2,scaleY:1.025,opacity:.36}),
+  track('cap-insignia',[107,106],{at:.23},{at:.37,scaleY:.65,scaleX:1.06},{at:.48,scaleY:1.33,scaleX:1.12},{at:.6,scaleY:.92},{at:.68}),
+  track('cap-stitch-glint',[109,89],{at:.4,opacity:0,scaleX:.3,scaleY:.3},{at:.48,opacity:1,y:-6},{at:.59,opacity:0,y:-11,scaleX:1.4})),
+ storyboard:'The canvas compresses under its top button and unfurls into a jaunty hat tip. The stitched crown straightens with a glint. The brim dips back down and the loose pin swings to rest.'
 });
 const jelly=makeLegacyRevision('gift-wojak-jelly',telegramCharacters['gift-wojak-jelly'],{
- motion:motion(1720,track('wojak-body',[127,193],{at:.16,scaleX:.99,scaleY:1.02},{at:.34,scaleX:1.075,scaleY:.9,rotate:1.8},{at:.53,scaleX:.964,scaleY:1.055,rotate:-1.9},{at:.71,scaleX:1.022,scaleY:.976,rotate:.7},{at:.87,scaleX:.995,scaleY:1.005}),track('wojak-puddle',[128,192],{at:.35,scaleX:1.06,scaleY:.98},{at:.59,scaleX:.98},{at:.76,scaleX:1.013}),track('wojak-eyes',[122,112],{at:.19,scaleY:.92},{at:.35,scaleY:.79},{at:.63,scaleY:1})),
- storyboard:'The molded brow, nose, eyes and cheeks travel with the entire gelatin cast. Its base widens against a still celadon dish, rebounds and returns to rest.'
+ body:p=>telegramCharacters['gift-wojak-jelly'].body(p)+
+  effect('wojak-tear',path('M171 103q-2 6-6 12a6 6 0 1 0 12 0Z','#86c1c4','#466e77',1.4)+ellipse(169,114,1.7,3,'#f9fbed'))+
+  effect('wojak-ring',line('M159 200a24 6 0 1 0 48 0 24 6 0 1 0-48 0m15 0q9 4 18 0','#f6ffe5',2)),
+ motion:motion(2730,
+  track('wojak-body',[129,195],{at:.13,scaleY:.92,scaleX:1.04,rotate:-3},{at:.31,rotate:9,scaleX:.96,scaleY:1.05},{at:.47,rotate:6,scaleY:.99},{at:.64,rotate:-3,scaleX:1.12,scaleY:.79},{at:.76,rotate:2,scaleX:.96,scaleY:1.075},{at:.86,rotate:-1,scaleX:1.025,scaleY:.96},{at:.94,scaleY:1.012}),
+  track('wojak-eyes',[122,112],{at:.15,scaleY:.12},{at:.29,scaleY:1.35,x:3},{at:.48,x:4},{at:.6,scaleY:.08},{at:.74,scaleY:.15},{at:.81}),
+  track('wojak-brow',[122,92],{at:.16,y:5},{at:.28,y:-8,rotate:-6},{at:.52,y:-3},{at:.63,y:6,scaleY:.67},{at:.78,y:-3}),
+  track('wojak-mouth',[125,169],{at:.19,scaleX:.8},{at:.34,x:4,rotate:9,scaleX:.67,scaleY:1.2},{at:.56,rotate:5},{at:.65,scaleX:1.24,scaleY:.68},{at:.79,scaleX:.9}),
+  track('wojak-cheek-left',[88,148],{at:.33,x:5,y:4},{at:.51,x:-2},{at:.66,x:-5,scaleX:1.2},{at:.78,x:2}),
+  track('wojak-cheek-right',[161,148],{at:.33,x:5,y:8},{at:.51,x:2,y:3},{at:.66,x:6,scaleX:1.2},{at:.81,x:-2}),
+  track('wojak-puddle',[128,191],{at:.32,x:6,scaleX:.98},{at:.5,x:3},{at:.67,scaleX:1.22,scaleY:1.09},{at:.8,scaleX:.95},{at:.89,scaleX:1.04}),
+  track('wojak-tear',[171,114],{at:.27,opacity:0,scaleX:.2,scaleY:.2},{at:.36,x:5,y:8,opacity:1},{at:.48,x:11,y:42,opacity:1,scaleY:1.3},{at:.57,x:12,y:83,opacity:1,scaleX:1.29,scaleY:.52},{at:.6,x:12,y:85,opacity:0}),
+  track('wojak-ring',[183,200],{at:.56,opacity:0,scaleX:.1,scaleY:.1},{at:.62,opacity:1,scaleX:.5,scaleY:.6},{at:.74,opacity:.75},{at:.84,opacity:0,scaleX:1.32,scaleY:1.19})),
+ storyboard:'A tired brow lifts, one pear drop rolls off the cheek and rings the saucer. The gelatin slumps in sympathy. The cheeks, then the pool beneath them, recover their shape.'
 });
 
 export const curatedCharacters=Object.freeze({'gift-pocket-doomer':doomer,'gift-larp-helmet':helmet,'gift-spook-crystal':crystal,'gift-brainrot-pop':candy,'gift-larp-cap':cap,'gift-wojak-jelly':jelly});

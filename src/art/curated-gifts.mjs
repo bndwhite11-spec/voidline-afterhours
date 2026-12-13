@@ -4,4 +4,5 @@ import {curatedWorkshop} from './curated-workshop.mjs';
 import {curatedCharacters} from './curated-characters.mjs';
 import {curatedPaper} from './curated-paper.mjs';
 import {curatedBench} from './curated-bench.mjs';
-export const curatedGifts = Object.freeze({...curatedWorkshop,...curatedCharacters,...curatedPaper,...curatedBench});
+import {theatreGifts} from './curated-theatre.mjs';
+export const curatedGifts = Object.freeze({...curatedWorkshop,...curatedCharacters,...curatedPaper,...curatedBench,...theatreGifts});

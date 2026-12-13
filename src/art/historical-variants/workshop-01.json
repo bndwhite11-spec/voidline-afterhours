@@ -1,0 +1,214 @@
+{
+  "gift-cassette": {
+    "card": {
+      "url": "/art/v4/gift-cassette-card.e3480f08f634.svg",
+      "sha256": "e3480f08f63409d2908f82218b960bb21110dc92ddd29cc97648e742064fee69"
+    },
+    "detail": {
+      "url": "/art/v4/gift-cassette-detail.32d5092e9cad.svg",
+      "sha256": "32d5092e9cad70a0a4585388c9a456fa70ea03f0bbf690943c77c98516707b0e"
+    }
+  },
+  "gift-star": {
+    "card": {
+      "url": "/art/v4/gift-star-card.9c05dffc0752.svg",
+      "sha256": "9c05dffc07522fec04e084c9612059566b8136cdfddf5e5cece1262eaf3230b3"
+    },
+    "detail": {
+      "url": "/art/v4/gift-star-detail.717900c638dc.svg",
+      "sha256": "717900c638dcd0e309968bc44cccb091bf23731fdf2a9e052b912da44949031c"
+    }
+  },
+  "gift-cup": {
+    "card": {
+      "url": "/art/v4/gift-cup-card.71889e529d27.svg",
+      "sha256": "71889e529d275ea245c37f0c4942af4207c28e935c938588398d49b44369552b"
+    },
+    "detail": {
+      "url": "/art/v4/gift-cup-detail.26ab16a81b32.svg",
+      "sha256": "26ab16a81b32c874b61c95a112d0915e38a66b8cf4fcb92b9f49b9a4699fd15f"
+    }
+  },
+  "gift-ghost": {
+    "detail": {
+      "url": "/art/v4/gift-ghost-detail.e5de1493d449.svg",
+      "sha256": "e5de1493d449277f6c27cc746d7b2dcd328ea2fa9c9c06da80555a63a3eb993b"
+    }
+  },
+  "gift-key": {
+    "detail": {
+      "url": "/art/v4/gift-key-detail.1bed2f641dcb.svg",
+      "sha256": "1bed2f641dcbb31790ba303600a10794447abac922d037b9f1ac66489e97c8fe"
+    }
+  },
+  "gift-halo": {
+    "detail": {
+      "url": "/art/v4/gift-halo-detail.843ec9c314c0.svg",
+      "sha256": "843ec9c314c0b7896a8f9a7ae690ae22ca9563d1419e4d683174b7c45c55ff67"
+    }
+  },
+  "gift-orchid": {
+    "detail": {
+      "url": "/art/v4/gift-orchid-detail.0a3f163fcb1c.svg",
+      "sha256": "0a3f163fcb1c1224f1e17b60e024b13107e4decb2dea5d2dc493622046118fae"
+    }
+  },
+  "gift-signal": {
+    "card": {
+      "url": "/art/v4/gift-signal-card.7d745fe097ea.svg",
+      "sha256": "7d745fe097ea19300af60f02d03512fe940fc39d02cadd303647c96e45477442"
+    },
+    "detail": {
+      "url": "/art/v4/gift-signal-detail.a372a61a28ac.svg",
+      "sha256": "a372a61a28ac651b45a732127cd9aebe1d027d54cf95bdccc44ec846fba3c5dd"
+    }
+  },
+  "gift-ticket": {
+    "card": {
+      "url": "/art/v4/gift-ticket-card.920530a96a05.svg",
+      "sha256": "920530a96a050cb462305eaf4d98270b7dcffb27f2ddc4cb150f03e6cd01270f"
+    },
+    "detail": {
+      "url": "/art/v4/gift-ticket-detail.3105a398c4de.svg",
+      "sha256": "3105a398c4def49b6123f8b97f8ea958c92a36c96e1411ce51aa2d3f3dc06660"
+    }
+  },
+  "gift-pocket-doomer": {
+    "card": {
+      "url": "/art/v4/gift-pocket-doomer-card.465694cb48b7.svg",
+      "sha256": "465694cb48b77d7593ee13e542173b31d30960f898421ebfa83d5b62eba15dc4"
+    },
+    "detail": {
+      "url": "/art/v4/gift-pocket-doomer-detail.accfd6e8cc01.svg",
+      "sha256": "accfd6e8cc010207b28a5ca94107ea0edad3cca83cd77cf0a34d173d8cbb1a25"
+    }
+  },
+  "gift-orbit-mobile": {
+    "card": {
+      "url": "/art/v4/gift-orbit-mobile-card.0d19feb508b3.svg",
+      "sha256": "0d19feb508b331eac0cf4b200f8279de7ab9df425844a0e4404823c7d284c635"
+    },
+    "detail": {
+      "url": "/art/v4/gift-orbit-mobile-detail.b95fff85a8e5.svg",
+      "sha256": "b95fff85a8e5ec2a87c05b1c27f1364f362d7362c44449dd9e83fc99300453af"
+    }
+  },
+  "gift-last-broadcast": {
+    "card": {
+      "url": "/art/v4/gift-last-broadcast-card.41df4001c6f4.svg",
+      "sha256": "41df4001c6f4c4628e2c3e6f0735e67861e6d11a20a9f48091a2e01a11ea23f8"
+    },
+    "detail": {
+      "url": "/art/v4/gift-last-broadcast-detail.52d9407a6eda.svg",
+      "sha256": "52d9407a6edab9d6aaa55e1ab866df59fa967a96dd6c968b33cc279ce8260fe7"
+    }
+  },
+  "gift-night-lantern": {
+    "card": {
+      "url": "/art/v4/gift-night-lantern-card.75a61d5b478a.svg",
+      "sha256": "75a61d5b478a4e31e2d5fef08161cab7c9ad4409af8eaa4a07773eb07d4f6a7f"
+    },
+    "detail": {
+      "url": "/art/v4/gift-night-lantern-detail.53546925262f.svg",
+      "sha256": "53546925262f50ab7615cc72f5164079cac06858ee0192282305307630014ba0"
+    }
+  },
+  "gift-ego-volume": {
+    "card": {
+      "url": "/art/v4/gift-ego-volume-card.4ba0128c84e9.svg",
+      "sha256": "4ba0128c84e9d1104c347a405e928371fc52311a2fc41a982f69047e7fb8bc03"
+    },
+    "detail": {
+      "url": "/art/v4/gift-ego-volume-detail.c376a1160a98.svg",
+      "sha256": "c376a1160a98006e0736f31f1da6b8362fd8e3e19dbb779549f4b1af9294f4c4"
+    }
+  },
+  "gift-larp-kit": {
+    "detail": {
+      "url": "/art/v4/gift-larp-kit-detail.55bd4dfe3434.svg",
+      "sha256": "55bd4dfe3434a3974f6bf6cd291a79dcfc01a4fafc5a13edf17cd4786355087d"
+    }
+  },
+  "gift-aura-meter": {
+    "detail": {
+      "url": "/art/v4/gift-aura-meter-detail.6e337f117617.svg",
+      "sha256": "6e337f117617487e03eae9d9b8950a259d19e44c0a946fd773044e8c2b35bbe0"
+    }
+  },
+  "gift-copium-tank": {
+    "detail": {
+      "url": "/art/v4/gift-copium-tank-detail.39177e1960a9.svg",
+      "sha256": "39177e1960a9d54efae253cc6163a4d1ee5d914d26c2808d6d923ad1370d6e09"
+    }
+  },
+  "gift-cold-wallet": {
+    "detail": {
+      "url": "/art/v4/gift-cold-wallet-detail.c06b3e40a45c.svg",
+      "sha256": "c06b3e40a45c8784adc099e33a94b476578196263dcbbaa6d834c04e605ebee4"
+    }
+  },
+  "gift-block-zero": {
+    "card": {
+      "url": "/art/v4/gift-block-zero-card.357dfc3fc759.svg",
+      "sha256": "357dfc3fc7590983a2d1293def65a7c347269c6e45aa9fad86572adb29935247"
+    },
+    "detail": {
+      "url": "/art/v4/gift-block-zero-detail.f46f7799841d.svg",
+      "sha256": "f46f7799841dd432f8d423e58f483680174aed3033a6c828d47984a93ea81baf"
+    }
+  },
+  "gift-last-tab": {
+    "detail": {
+      "url": "/art/v4/gift-last-tab-detail.6fcf8a113f9e.svg",
+      "sha256": "6fcf8a113f9e98d67fa020a5bde546e8ea75a22bc63fc5409385bc5f6b63fe19"
+    }
+  },
+  "gift-chudjak-plush": {
+    "detail": {
+      "url": "/art/v4/gift-chudjak-plush-detail.2e09b7b08080.svg",
+      "sha256": "2e09b7b080806a214dac7d1c91a2d16c01ffc4194182555f7e1ce426b12bfaa4"
+    }
+  },
+  "gift-wojak-jelly": {
+    "card": {
+      "url": "/art/v4/gift-wojak-jelly-card.70e794c1b8c0.svg",
+      "sha256": "70e794c1b8c0a555db747f66da13487a486fb6dfed0ea925abb1dce1c248621a"
+    },
+    "detail": {
+      "url": "/art/v4/gift-wojak-jelly-detail.acc539c5aaaa.svg",
+      "sha256": "acc539c5aaaa9bea1cca5ff02e68d9946f3bf7327a16a7580490bb657464a015"
+    }
+  },
+  "gift-brainrot-pop": {
+    "detail": {
+      "url": "/art/v4/gift-brainrot-pop-detail.2b513018a54e.svg",
+      "sha256": "2b513018a54e809ba5c5c83d3c78ce74b24f14fcbcca261cd0949921f5803ad8"
+    }
+  },
+  "gift-larp-cap": {
+    "card": {
+      "url": "/art/v4/gift-larp-cap-card.ae45e07418af.svg",
+      "sha256": "ae45e07418afa08325d7a1f750f431b85d08077bf9b3d9cb8c93a1a564522211"
+    },
+    "detail": {
+      "url": "/art/v4/gift-larp-cap-detail.77ba7ab49008.svg",
+      "sha256": "77ba7ab490088bc78cac53fca5be6e268411357ce30bd2346c1649dd8fea9b27"
+    }
+  },
+  "gift-spook-crystal": {
+    "detail": {
+      "url": "/art/v4/gift-spook-crystal-detail.ad6979f31b05.svg",
+      "sha256": "ad6979f31b05c92cca155a9fd13986d86d7a5fe475a0a30008cf63e68d01848a"
+    }
+  },
+  "gift-larp-helmet": {
+    "card": {
+      "url": "/art/v4/gift-larp-helmet-card.11f007225187.svg",
+      "sha256": "11f007225187e351db7405bbaccbfb78bda523ad516c484ec8db1466e4b94057"
+    },
+    "detail": {
+      "url": "/art/v4/gift-larp-helmet-detail.2da6cea0704f.svg",
+      "sha256": "2da6cea0704fb5619d637726f14c6c277ab885ce1b41d637979d1c5594476b4b"
+    }
+  }
+}

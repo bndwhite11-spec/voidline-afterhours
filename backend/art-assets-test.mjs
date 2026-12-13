@@ -146,6 +146,12 @@ test('all published Site 32 gift URLs retain their exact original bytes across c
   const bytes=readFileSync(new URL('../dist'+record.url,import.meta.url));assert.equal(hash(bytes),record.sha256);assert.equal(bytes.toString(),published32ArtSVG(id,variant));
  }
 });
+test('previous Workshop URLs still serve their original artwork after motion upgrades',()=>{
+ const historical=JSON.parse(readFileSync(new URL('../src/art/historical-variants/workshop-01.json',import.meta.url)));
+ const previous=Object.values(historical).flatMap(Object.values);
+ assert.equal(previous.length,40);
+ for(const {url,sha256} of previous)assert.equal(hash(readFileSync(new URL('../dist'+url,import.meta.url))),sha256,url);
+});
 test('original-layered masters reject unsupported SVG features and malformed or unbound tracks',()=>{
  const {id}=Object.values(collectibleModels)[0],valid=artSVG(id,'detail');
  for(const mutate of [

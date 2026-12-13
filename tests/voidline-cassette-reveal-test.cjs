@@ -21,9 +21,14 @@ const assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
   const drawing=next.window.document;
   assert.equal(current.assetKind,'layered-svg');
   assert.equal(drawing.querySelector('image,script,animate,set'),null);
-  assert.deepEqual(current.motion.layers.map(track=>track.name),['reel-left','reel-right']);
-  assert.notDeepEqual(...current.motion.layers.map(track=>track.frames));
-  for(const track of current.motion.layers){
+  const reels=current.motion.layers.filter(track=>/^reel-(left|right)$/.test(track.name));
+  assert.deepEqual(reels.map(track=>track.name),['reel-left','reel-right']);
+  assert.notDeepEqual(...reels.map(track=>track.frames));
+  for(const part of ['reel-left-pack','reel-right-pack','roller-supply','roller-takeup','tape-span','leader-splice']){
+   const track=current.motion.layers.find(track=>track.name===part);
+   assert(track&&track.frames.length>2&&drawing.querySelector('[data-part="'+part+'"]'),part);
+  }
+  for(const track of reels){
    assert(drawing.querySelector('[data-part="'+track.name+'"] path'));
    assert.deepEqual(track.frames[0],{at:0});
    assert.deepEqual(track.frames.at(-1),{at:1});
