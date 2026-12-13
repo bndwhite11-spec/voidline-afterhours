@@ -20,7 +20,7 @@ New installations with migrations through `0019_afterhours_edition` issue `after
 | Pocket Applause | Walnut Encore | Tin Matinee | Clear Mechanism |
 | Still Awake? Pager | Clear Circuit | Brushed Aluminium | Ivory Rubber |
 
-[Compare the 27 posters](afterhours-variants.png) in the same order as the table, or see [the mobile result](afterhours-mobile.png) from a test account.
+[Compare the 27 posters](afterhours-variants.png) in table order, [see Pepe on all three keyboards](frogboard.png) or view [the mobile result](afterhours-mobile.png) from a test account.
 
 See [the frozen tables](../src/collectibles/choice-v4-tables.json) and [new artwork digests](../src/collectibles/choice-v4-assets.json). Keep v1–v3 tables and asset maps available. Publish changes to an existing pool under a new edition ID. The original 37 free gifts remain separate.
 

@@ -78,7 +78,7 @@ export const collectibleModels = Object.freeze(Object.fromEntries(familyDefiniti
     return [entry.id, Object.freeze({
       ...entry, familyId, tier: familyTiers[index], weight: familyWeights[index],
       backdrop: Object.freeze({ name, center, edge, motifColor, foreground }), motif,
-      artRevision: 'atelier-02', acquisitionPolicy: 'capsule-only'
+      artRevision: familyId==='frogboard'?'atelier-03':'atelier-02', acquisitionPolicy: 'capsule-only'
     })];
   })
 )));

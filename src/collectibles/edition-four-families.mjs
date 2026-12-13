@@ -13,9 +13,9 @@ const family=(id,name,theme,occasion,rows)=>({
 });
 export const editionFourFamilies=[
  family('frogboard','Frogboard','Afterhours Desk','Hello',[
-  ['office-beige','Office Beige','Worn ABS and soft rubber','Two tall keys spring back as a sleepy frog types hi.','Beige six-key keyboard with a tiny frog and a heart key.'],
-  ['smoke-circuit','Smoke Circuit','Smoked acrylic and copper','Light follows the traces beneath the low switches.','Transparent keyboard with low keys and a frog at the corner.'],
-  ['matcha-ceramic','Matcha Ceramic','Glazed ceramic and rubber','A soft finger slips on the polished heart key.','Green glazed keys and a rubber frog resting on the keyboard.']
+  ['office-beige','Office Beige','Worn ABS and soft rubber','Two tall keys spring back as Pepe types hi.','Pepe leans over a beige six-key keyboard with a red heart key.'],
+  ['smoke-circuit','Smoke Circuit','Smoked acrylic and copper','Light follows the traces beneath the low switches.','Pepe taps the low keys of a smoked acrylic keyboard.'],
+  ['matcha-ceramic','Matcha Ceramic','Glazed ceramic and rubber','A soft finger slips on the polished heart key.','Pepe rests his hands on the green glazed keys of a ceramic keyboard.']
  ]),
  family('buffer-cat','Buffer Cat','Afterhours Desk','Checking in',[
   ['silver-crochet','Silver Crochet','Silver yarn and felt','The headphones settle before the little pom-pom does.','A crocheted cat with a spinning patch and padded headphones.'],

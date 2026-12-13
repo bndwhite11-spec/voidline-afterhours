@@ -39,6 +39,13 @@ try {
       const clip=JSON.parse(detail.getAttribute('data-motion'));
       assert.ok(clip.duration>=2400&&clip.duration<=3000,id);
       assert.ok(clip.layers.length>=4,id);
+      if(family.id==='frogboard'){
+        assert.match(item.alt,/Pepe/);
+        for(const name of ['near-lid','far-lid','first-key','second-key','heart']){
+          assert.ok(clip.layers.some(layer=>layer.name===name),id+' '+name);
+        }
+        assert.equal(card.querySelectorAll('[data-part="frog-head"] [clip-path]').length,2);
+      }
       const tap=shortClip(item,clip);
       assert.ok(tap.duration<1000&&tap.layers.length&&tap.layers.length<clip.layers.length,id);
       for(const {name} of tap.layers)assert.ok(clip.layers.some(layer=>layer.name===name),id);

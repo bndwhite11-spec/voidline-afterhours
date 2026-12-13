@@ -16,5 +16,59 @@
       "url": "/art/v4/gift-copium-cartridge-silhouette.8a1c59589fd0.svg",
       "sha256": "8a1c59589fd0c6984312ca09a18681223967ce78a02cddc0596a46ed8a26fb13"
     }
+  },
+  "gift-frogboard-office-beige": {
+    "mini": {
+      "url": "/art/v4/gift-frogboard-office-beige-mini.3ce82d1cee8c.svg",
+      "sha256": "3ce82d1cee8c3af7d3d91c032c480d3b4c759282676534d8820e41c594ba0dbd"
+    },
+    "card": {
+      "url": "/art/v4/gift-frogboard-office-beige-card.d8bfdb334c54.svg",
+      "sha256": "d8bfdb334c54817bd22aff528dc6bfc1799cd897a3b211071e41e9f4cb4855fd"
+    },
+    "detail": {
+      "url": "/art/v4/gift-frogboard-office-beige-detail.6e28b56943c3.svg",
+      "sha256": "6e28b56943c3749783f491972d57b7bf69e29871fd77b32bd01d4b5770763534"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-frogboard-office-beige-silhouette.1145c1eb3831.svg",
+      "sha256": "1145c1eb3831458dca2ad172520e91857b0c5cee7dd41d2cf2d3dca26a627995"
+    }
+  },
+  "gift-frogboard-smoke-circuit": {
+    "mini": {
+      "url": "/art/v4/gift-frogboard-smoke-circuit-mini.03012837ff46.svg",
+      "sha256": "03012837ff461a69fe4287b5292be64a7a2344ff2835e2990bc5fd187e47383a"
+    },
+    "card": {
+      "url": "/art/v4/gift-frogboard-smoke-circuit-card.fbf22c238ee3.svg",
+      "sha256": "fbf22c238ee39af03475454db34fee45ea6b378b86bda433f17b320c98a62e53"
+    },
+    "detail": {
+      "url": "/art/v4/gift-frogboard-smoke-circuit-detail.501745532064.svg",
+      "sha256": "5017455320647f1090261b749d2b97a76bf0deba6b73a2d6889d0fc182c2750b"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-frogboard-smoke-circuit-silhouette.b373e9978a20.svg",
+      "sha256": "b373e9978a2080edc891ff2c7d9a0a4591d0739df06353ed189d89506ce1ce0a"
+    }
+  },
+  "gift-frogboard-matcha-ceramic": {
+    "mini": {
+      "url": "/art/v4/gift-frogboard-matcha-ceramic-mini.e0f538f0517a.svg",
+      "sha256": "e0f538f0517a5a34146299098edc7cde79ae0fa81b5bcedcbf37b2e05b64f3bf"
+    },
+    "card": {
+      "url": "/art/v4/gift-frogboard-matcha-ceramic-card.f3e839e28390.svg",
+      "sha256": "f3e839e283904383f9f2cda4a3009598d75bd7d2ae1f0680a9cd878b40271431"
+    },
+    "detail": {
+      "url": "/art/v4/gift-frogboard-matcha-ceramic-detail.b1b211df59c3.svg",
+      "sha256": "b1b211df59c3f66512d740a342834cab02e70ea2209ba0707bbe18d62040dbdf"
+    },
+    "silhouette": {
+      "url": "/art/v4/gift-frogboard-matcha-ceramic-silhouette.9c4455ad90d8.svg",
+      "sha256": "9c4455ad90d8e851dfd6c3e3d77fd742de5ee3ef57b8f52055bc7152bfe31632"
+    }
   }
 }

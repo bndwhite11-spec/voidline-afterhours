@@ -70,14 +70,18 @@ const palettes = {
   }
 };
 
+function eyeClips(id) {
+  return clip(id+'-eye-near',path('M73 78 Q82 62 111 69 Q111 76 104 85 Q90 98 76 88 Q72 85 73 78Z','#fff'))
+    +clip(id+'-eye-far',path('M112 70 Q125 54 148 62 Q146 74 137 81 Q125 88 114 80Z','#fff'));
+}
+
 function defs(id,theme) {
   const materials=['case','rim','skin','relief','mouth','lids','base','stem'].map(key=>gradient(id+'-'+key,theme[key])).join('');
   return '<defs>'+materials+gradient(id+'-pin',['#ffe5aa','#b98d56','#775846','#c5a16b'])
     +gradient(id+'-nickel',['#a0a7a1','#ece9cb','#848e8c','#45535a','#c1c3b1'])
     +gradient(id+'-silver',['#f0f0db','#c0c8be','#757d90','#e1dfcf','#8c9ba7'])
     +gradient(id+'-amber',['#3b2d35','#744746','#dd9766','#f4be82'])
-    +clip(id+'-eye-near',path('M73 78 Q82 62 111 69 Q111 76 104 85 Q90 98 76 88 Q72 85 73 78Z','#fff'))
-    +clip(id+'-eye-far',path('M112 70 Q125 54 148 62 Q146 74 137 81 Q125 88 114 80Z','#fff'))
+    +eyeClips(id)
     +'<mask id="'+id+'-resin-window"><rect x="0" y="0" width="256" height="256" fill="white"/>'+path(clearWindow,'#252525')+'</mask>'
     +clip(id+'-sculpt',path(head,'#fff'))+clip(id+'-wall',path(faceSide,'#fff'))+'</defs>';
 }
@@ -138,7 +142,7 @@ function capStructure(id,t,kind,detail) {
   return clear?'<g mask="url(#'+id+'-resin-window)">'+solid+'</g>'+path(clearWindow,'#68d8ab','fill-opacity=".15" stroke="#a8f0d2" stroke-width="1.2"'):solid;
 }
 
-function eyes(id,t,kind) {
+function eyes(id,t,kind,wrapLid=part) {
   const relief=paint(id,'relief'),lids=paint(id,'lids');
   const far='M112 70 Q125 54 148 62 Q146 74 137 81 Q125 88 114 80Z';
   const near='M73 78 Q82 62 111 69 Q111 76 104 85 Q90 98 76 88 Q72 85 73 78Z';
@@ -150,7 +154,7 @@ function eyes(id,t,kind) {
       'M65 61Q82 45 112 60L114 74Q104 72 95 75Q81 79 72 83Z';
     const lidEdge=farEye?'M113 75Q128 67 150 65':'M72 83Q94 71 113 74';
     const lid=path(lidShape,lids)+line(lidEdge,t.faceInk,2.35)+line(farEye?'M115 72Q130 66 143 64':'M75 79Q91 72 106 72',t.luster,1.35);
-    const lidGroup=part(farEye?'far-lid':'near-lid',lid);
+    const lidGroup=wrapLid(farEye?'far-lid':'near-lid',lid);
     return path(edge,t.white,`stroke="${t.faceInk}" stroke-width="2.4"`)+
       inside(id+(farEye?'-eye-far':'-eye-near'),
         ellipse(cx,cy,6.9,8.2,t.iris)+ellipse(cx+1.3,cy-.1,3.7,5.4,t.faceInk)+ellipse(cx-.8,cy-1.7,1.35,1.3,'#fff7d9')+lidGroup)
@@ -163,7 +167,7 @@ function eyes(id,t,kind) {
     +line('M109 65q4-9 9-13',t.skin[1],2.2);
 }
 
-function face(id,t,kind,detail) {
+function face(id,t,kind,detail,wrapLid) {
   const mineral=kind==='meteor',clear=kind==='terminal';
   const drop=path(head,t.outline,'transform="translate(0 2.7)" opacity=".76"');
   const cranium=path(head,paint(id,'skin'),`stroke="${t.outline}" stroke-width="2.2" ${clear?'fill-opacity=".87"':''}`);
@@ -181,7 +185,7 @@ function face(id,t,kind,detail) {
     +line('M74 119Q81 119 88 123Q106 134 126 129Q141 126 154 120Q164 116 175 115',t.faceInk,2.35)
     +line('M78 114q7 1 14 5m43 9q9-3 15-6',t.mouth[0],1.5)
     +line('M76 120q-3-2-6 0',t.faceInk,1.35);
-  return drop+cranium+plane+jowl+cheek+eyes(id,t,kind)
+  return drop+cranium+plane+jowl+cheek+eyes(id,t,kind,wrapLid)
     +path('M157 88Q164 86 172 92 M151 91Q153 88 157 89','none',`stroke="${t.skin[2]}" stroke-width="2.3" stroke-linecap="round"`)
     +line('M183 96q7 .4 10 3',t.relief[0],2)+dimple+lips+accents;
 }
@@ -293,16 +297,36 @@ function draw(id,kind,variant,finish=true) {
     '<g transform="translate(0 -8)">'+part('keycap',capStructure(id,t,kind,detail)+clearGuide+face(id,t,kind,detail)+ornament(id,t,kind,detail)+(finish?line(skirtFinishes[kind][0],skirtFinishes[kind][1],1.3):''))+'</g>';
 }
 
-function tiny(kind,t) {
-  const s=t.skin[1],light=t.relief[0],ink=t.outline;
-  const tinyBase=path('M2 15.2L15.8 11.6l6.4 2.7v4.4l-13.8 3.7-6.6-2.9Z',t.base[1],`stroke="${t.base[3]}" stroke-width=".75"`)+
-    path('M4.2 16.3l3.7 1.6 11.8-3.1-.1 2L8 20 4.1 18.5Z',t.stem[0]);
-  const cap=path('M2.7 13.9l1.6-4.8 11-3.2 4.9 2.3 1.6 7.2-13.3 3.5-6.4-2.9Z',t.rim[1],`stroke="${ink}" stroke-width=".8"`);
+// The keyboard uses the same face and optical miniature as the Desk Green
+// keycap. The keyboard's animation controls the lids in local face coordinates.
+export function keyboardPepe(id,wrapLid) {
+  const theme={...palettes.desk,
+    skin:['#a4d365','#73b444','#52933b','#34602f'],
+    relief:['#b1dd6e','#88c655','#67a945','#50913e'],
+    lids:['#90c958','#74ae45','#498535'],
+    mouth:['#ffaf78','#e47754','#ad4838'],
+    iris:'#2a3629',faceInk:'#1d2c22',outline:'#1d382b',white:'#fffdeb'
+  };
+  const paints=['skin','relief','lids','mouth'].map(key=>gradient(id+'-'+key,theme[key])).join('');
+  return {drawing:'<defs>'+paints+eyeClips(id)+'</defs>'+face(id,theme,'desk',true,wrapLid),
+    mini:tinyFace(theme)};
+}
+
+function tinyFace(t) {
+  const s=t.skin[1],ink=t.outline;
   const frog=path('M4.4 12.3q-1.1-2.3.6-3.9-.4-4.8 2-5.2 1.5-.3 2.1 1.1 2.3-3.7 4.5-2.1 1.2.8 1.1 3.1 2.1.9 2.4 2.8 2.6.1 2.2 1.6-.2 1.1-1.9 1.5-1.5 3.4-5.9 4.1-5.6 1.2-7.1-3Z',s,`stroke="${ink}" stroke-width=".8"`);
   const eyes=path('M5.2 8.5q1.3-1.5 3.5-1.1-.6 2.2-2.6 2.2Zm4.4-1.2q1.4-1.5 3.5-1.2-.3 1.9-2.6 2.3Z',t.white)+
     ellipse(7.47,8.02,.7,.7,t.faceInk)+ellipse(11.82,6.84,.67,.71,t.faceInk)+
     line('M5.3 8.2l3.3-.8m1.1-.4 3.2-.8',ink,.75);
   const lip=line('M5.9 11.8q3.1 2.6 7 .5l3.1-1.4',t.mouth[0],1.5)+line('M6.2 12.15q3.0 2.25 6.9.4l2.9-1.5',ink,.6);
+  return frog+eyes+lip;
+}
+
+function tiny(kind,t) {
+  const light=t.relief[0],ink=t.outline;
+  const tinyBase=path('M2 15.2L15.8 11.6l6.4 2.7v4.4l-13.8 3.7-6.6-2.9Z',t.base[1],`stroke="${t.base[3]}" stroke-width=".75"`)+
+    path('M4.2 16.3l3.7 1.6 11.8-3.1-.1 2L8 20 4.1 18.5Z',t.stem[0]);
+  const cap=path('M2.7 13.9l1.6-4.8 11-3.2 4.9 2.3 1.6 7.2-13.3 3.5-6.4-2.9Z',t.rim[1],`stroke="${ink}" stroke-width=".8"`);
   const details={
     desk:line('M10 16.2l2.6-.6',light,.9),
     terminal:line('M3.3 15.7 8.6 18l12.4-3.1m-7.6 1.9v1.1m2.1-1.6v1.2',t.accent,.8),
@@ -311,7 +335,7 @@ function tiny(kind,t) {
     meteor:path('M16.2 12.8l2-1.5 1.6.8.1 1.6-2.3 1.4-1.4-.9Z','#eca977')+line('M3.5 14.8l2-.7 2 1.6',t.secondary,.65),
     opal:path('M3.9 9.8Q.4 12.3 1.4 15.6q1.4 3.2 5.4 1.2-4.9.3-2.9-7Z',t.secondary)+line('M14.6 16.4l3-1.8',t.accent,.9)
   };
-  return tinyBase+cap+frog+eyes+lip+details[kind];
+  return tinyBase+cap+tinyFace(t)+details[kind];
 }
 
 const states=(name,origin,frames)=>({name,origin,frames:[{at:0},...frames,{at:1}]});

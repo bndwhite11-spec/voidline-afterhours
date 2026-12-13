@@ -757,8 +757,8 @@
         "id": "gift-frogboard-office-beige",
         "name": "Office Beige",
         "material": "Worn ABS and soft rubber",
-        "description": "Two tall keys spring back as a sleepy frog types hi.",
-        "alt": "Beige six-key keyboard with a tiny frog and a heart key.",
+        "description": "Two tall keys spring back as Pepe types hi.",
+        "alt": "Pepe leans over a beige six-key keyboard with a red heart key.",
         "familyId": "frogboard",
         "tier": "Common",
         "weight": 5000,
@@ -770,7 +770,7 @@
           "foreground": "#fff9ea"
         },
         "motif": "Key legends",
-        "artRevision": "atelier-02",
+        "artRevision": "atelier-03",
         "acquisitionPolicy": "capsule-only"
       },
       {
@@ -778,7 +778,7 @@
         "name": "Smoke Circuit",
         "material": "Smoked acrylic and copper",
         "description": "Light follows the traces beneath the low switches.",
-        "alt": "Transparent keyboard with low keys and a frog at the corner.",
+        "alt": "Pepe taps the low keys of a smoked acrylic keyboard.",
         "familyId": "frogboard",
         "tier": "Uncommon",
         "weight": 3500,
@@ -790,7 +790,7 @@
           "foreground": "#eff8ff"
         },
         "motif": "Circuit traces",
-        "artRevision": "atelier-02",
+        "artRevision": "atelier-03",
         "acquisitionPolicy": "capsule-only"
       },
       {
@@ -798,7 +798,7 @@
         "name": "Matcha Ceramic",
         "material": "Glazed ceramic and rubber",
         "description": "A soft finger slips on the polished heart key.",
-        "alt": "Green glazed keys and a rubber frog resting on the keyboard.",
+        "alt": "Pepe rests his hands on the green glazed keys of a ceramic keyboard.",
         "familyId": "frogboard",
         "tier": "Rare",
         "weight": 1500,
@@ -810,7 +810,7 @@
           "foreground": "#edfff7"
         },
         "motif": "Ripples",
-        "artRevision": "atelier-02",
+        "artRevision": "atelier-03",
         "acquisitionPolicy": "capsule-only"
       }
     ]

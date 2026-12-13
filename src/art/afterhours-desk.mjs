@@ -1,14 +1,15 @@
+import {keyboardPepe} from './keycap-models.mjs';
 import {path,line,oval,rect,eye,group,tone,many,pair,ink,cream,coral,gold,edge,thin,dots,fastener,star} from './afterhours-drawing.mjs';
 
 export function frogboard(i,{move,gradient}){
   const [top,rim,wall]=[['#fff2cb','#ceb68d','#947674'],['#7399ac','#556179','#373856'],['#def6cd','#7dbc9d','#476578']][i];
-  const plastic=gradient('pbt',[top,rim]),rubber=gradient('rubber',['#d6f66d','#8ec74e','#519269']);
-  const face=oval(94,86,46,27,rubber,edge)+oval(95,95,35,13,'#f1efab')+
-    pair(j=>oval(71+j*45,67,17,19,'#a5d850',thin)+oval(71+j*45,67,13,14,cream)+eye(74+j*45,71,6)+
-      oval(65+j*56,87,6,3,'#f5a58a'))+
-    move('eyelids',96,64,pair(j=>path(`M${58+j*45} 69q0-19 13-19t14 16Z`,'#a5d850')+
-      line(`M${58+j*45} 69l27-3`,ink,2)),[.17,{y:-6}],[.62,{y:-5}],[.75,{y:6}],[.79,{y:-1}])+
-    line('M82 89q10 6 24-1',ink,2.2)+line('M89 82v1m9-1v1',ink,2);
+  const plastic=gradient('pbt',[top,rim]),rubber=gradient('rubber',['#a4d365','#73b444','#498535']);
+  const pepe=keyboardPepe('PREFIX-pepe',(name,content)=>{
+    const far=name==='far-lid';
+    return move(name,far?133:91,far?69:76,content,
+      [.12],[.19,{y:-4}],[.43,{y:-2}],[.54,{y:-6}],[.71],[.746,{y:far?14:16}],[.77,{y:far?14:16}],[.8,{y:-1}],[.84]);
+  });
+  const face=group('translate(3 11) scale(.74 .57)',pepe.drawing);
   const frog=move('frog-body',90,117,oval(89,96,46,15,rubber,edge),[.25,{scaleY:1.12}],[.43,{scaleY:.92}],[.71,{scaleY:1.1}])+
     move('frog-head',92,94,face,[.08,{y:3}],[.19,{y:-10,rotate:6}],[.37,{y:-5,rotate:-6}],[.5,{y:-13,rotate:-9}],[.81,{y:-5}],[.93,{y:2}]);
   const shell=path('M42 108 202 94Q209 94 212 100L227 173V190Q227 197 220 198L41 213Q29 212 29 203V181Z',wall,edge)+
@@ -35,10 +36,10 @@ export function frogboard(i,{move,gradient}){
   return {duration:2800,drawing:move('keyboard',129,190,shell+many(6,key)+display+frog+paws+
     oval(195,155,14,13,wall,thin)+oval(195,151,13,12,plastic,thin)+line('M195 144l5 4',wall,2)+(i===2?line('M187 157q-5-6 0-12',cream,2.5)+line('M53 203l34-3m74-6 32-3',gold,1.8):i===0?line('M161 195l7 1m-5 1 4-4m29-18 8-3',wall,1.2):''),
     [.02,{x:-15,y:2}],[.12,{x:3}],[.17]),
-    mini:rect(2,9,20,12,3,wall)+rect(2,8,20,11,2,rim)+many(6,j=>rect(4+(j%3)*5,10+(j>2?4:0),4,3,1,j===3?coral:top))+oval(9,7,5,3,'#9ace64')+
-      pair(j=>oval(6+j*6,5,2,2,'#9ace64')+oval(6+j*6,5,.8,.9,ink))+rect(18,10,3,3,1,ink),
-    outline:'M29 182 44 102 53 97Q40 82 54 67Q60 37 87 56L104 56Q124 37 134 66L138 92 209 90 227 175 227 195 29 214Z',
-    storyboard:'The sleepy frog leans over two keys. A tiny hello lights up as the heart cap jumps and seats again.'};
+    mini:rect(2,9,20,12,3,wall)+rect(2,8,20,11,2,rim)+many(6,j=>rect(4+(j%3)*5,10+(j>2?4:0),4,3,1,j===3?coral:top))+
+      group('translate(.2 -.6) scale(.75 .66)',pepe.mini)+rect(18,10,3,3,1,ink),
+    outline:'M29 182 44 102 55 99Q41 92 46 68L53 59Q50 32 69 32Q78 31 83 37Q103 16 117 33L120 45Q132 49 137 62Q161 69 138 77Q135 88 116 96L209 90 227 175 227 195 29 214Z',
+    storyboard:'Pepe leans over two keys and blinks. A tiny hello lights up as the heart cap jumps and seats again.'};
 }
 
 export function bufferCat(i,{move,gradient}){

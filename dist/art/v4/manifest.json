@@ -22165,7 +22165,7 @@
       "type": "gift",
       "series": "Frogboard",
       "material": "Worn ABS and soft rubber",
-      "alt": "Beige six-key keyboard with a tiny frog and a heart key.",
+      "alt": "Pepe leans over a beige six-key keyboard with a red heart key.",
       "artVersion": 4,
       "restingState": "Complete static layered illustration",
       "animationStates": [
@@ -22181,30 +22181,95 @@
         "duration": 2800,
         "layers": [
           {
-            "name": "eyelids",
+            "name": "far-lid",
             "origin": [
-              96,
-              64
+              133,
+              69
             ],
             "frames": [
               {
                 "at": 0
               },
               {
-                "at": 0.17,
+                "at": 0.12
+              },
+              {
+                "at": 0.19,
+                "y": -4
+              },
+              {
+                "at": 0.43,
+                "y": -2
+              },
+              {
+                "at": 0.54,
                 "y": -6
               },
               {
-                "at": 0.62,
-                "y": -5
+                "at": 0.71
               },
               {
-                "at": 0.75,
-                "y": 6
+                "at": 0.746,
+                "y": 14
               },
               {
-                "at": 0.79,
+                "at": 0.77,
+                "y": 14
+              },
+              {
+                "at": 0.8,
                 "y": -1
+              },
+              {
+                "at": 0.84
+              },
+              {
+                "at": 1
+              }
+            ]
+          },
+          {
+            "name": "near-lid",
+            "origin": [
+              91,
+              76
+            ],
+            "frames": [
+              {
+                "at": 0
+              },
+              {
+                "at": 0.12
+              },
+              {
+                "at": 0.19,
+                "y": -4
+              },
+              {
+                "at": 0.43,
+                "y": -2
+              },
+              {
+                "at": 0.54,
+                "y": -6
+              },
+              {
+                "at": 0.71
+              },
+              {
+                "at": 0.746,
+                "y": 16
+              },
+              {
+                "at": 0.77,
+                "y": 16
+              },
+              {
+                "at": 0.8,
+                "y": -1
+              },
+              {
+                "at": 0.84
               },
               {
                 "at": 1
@@ -22540,32 +22605,32 @@
       },
       "variants": {
         "mini": {
-          "url": "/art/v4/gift-frogboard-office-beige-mini.3ce82d1cee8c.svg",
+          "url": "/art/v4/gift-frogboard-office-beige-mini.d79aa18082b3.svg",
           "width": 24,
           "height": 24,
-          "bytes": 1227,
-          "sha256": "3ce82d1cee8c3af7d3d91c032c480d3b4c759282676534d8820e41c594ba0dbd"
+          "bytes": 1879,
+          "sha256": "d79aa18082b3697a95648606e41918e1d05a5d5c2b77f6cbf5c90c9d22652d90"
         },
         "card": {
-          "url": "/art/v4/gift-frogboard-office-beige-card.d8bfdb334c54.svg",
+          "url": "/art/v4/gift-frogboard-office-beige-card.214123bb36f4.svg",
           "width": 256,
           "height": 256,
-          "bytes": 9670,
-          "sha256": "d8bfdb334c54817bd22aff528dc6bfc1799cd897a3b211071e41e9f4cb4855fd"
+          "bytes": 15274,
+          "sha256": "214123bb36f44154fbb84eed89430296cd1e98d4a83c0d804cbebe37c2df0a7b"
         },
         "detail": {
-          "url": "/art/v4/gift-frogboard-office-beige-detail.6e28b56943c3.svg",
+          "url": "/art/v4/gift-frogboard-office-beige-detail.0c51f377de80.svg",
           "width": 256,
           "height": 256,
-          "bytes": 13253,
-          "sha256": "6e28b56943c3749783f491972d57b7bf69e29871fd77b32bd01d4b5770763534"
+          "bytes": 19459,
+          "sha256": "0c51f377de801463239a1d581862da577579bbf6f834803cd4414157a6e1831b"
         },
         "silhouette": {
-          "url": "/art/v4/gift-frogboard-office-beige-silhouette.1145c1eb3831.svg",
+          "url": "/art/v4/gift-frogboard-office-beige-silhouette.4dba2939bb7a.svg",
           "width": 256,
           "height": 256,
-          "bytes": 561,
-          "sha256": "1145c1eb3831458dca2ad172520e91857b0c5cee7dd41d2cf2d3dca26a627995"
+          "bytes": 620,
+          "sha256": "4dba2939bb7acfa3c75143788dcf5fb0f22a34a54c2ab45140548f8afa7c8f4c"
         }
       },
       "sources": [],
@@ -22574,7 +22639,8 @@
       "newlyDrawn": [
         "optical miniature",
         "object geometry",
-        "eyelids",
+        "far-lid",
+        "near-lid",
         "frog-body",
         "frog-head",
         "greeting",
@@ -22596,12 +22662,12 @@
         "foreground": "#fff9ea"
       },
       "motif": "Key legends",
-      "description": "Two tall keys spring back as a sleepy frog types hi.",
+      "description": "Two tall keys spring back as Pepe types hi.",
       "acquisitionPolicy": "capsule-only",
-      "artRevision": "atelier-02",
-      "edition": "atelier-02",
+      "artRevision": "atelier-03",
+      "edition": "atelier-03",
       "presentation": "Original layered artwork with named mechanical or textile parts",
-      "storyboard": "The sleepy frog leans over two keys. A tiny hello lights up as the heart cap jumps and seats again.",
+      "storyboard": "Pepe leans over two keys and blinks. A tiny hello lights up as the heart cap jumps and seats again.",
       "theme": "Afterhours Desk",
       "occasion": "Hello",
       "acquisition": "Open an eligible Choice Capsule, choose with family stamps or receive an owned copy.",
@@ -22618,7 +22684,7 @@
       "type": "gift",
       "series": "Frogboard",
       "material": "Smoked acrylic and copper",
-      "alt": "Transparent keyboard with low keys and a frog at the corner.",
+      "alt": "Pepe taps the low keys of a smoked acrylic keyboard.",
       "artVersion": 4,
       "restingState": "Complete static layered illustration",
       "animationStates": [
@@ -22634,30 +22700,95 @@
         "duration": 2800,
         "layers": [
           {
-            "name": "eyelids",
+            "name": "far-lid",
             "origin": [
-              96,
-              64
+              133,
+              69
             ],
             "frames": [
               {
                 "at": 0
               },
               {
-                "at": 0.17,
+                "at": 0.12
+              },
+              {
+                "at": 0.19,
+                "y": -4
+              },
+              {
+                "at": 0.43,
+                "y": -2
+              },
+              {
+                "at": 0.54,
                 "y": -6
               },
               {
-                "at": 0.62,
-                "y": -5
+                "at": 0.71
               },
               {
-                "at": 0.75,
-                "y": 6
+                "at": 0.746,
+                "y": 14
               },
               {
-                "at": 0.79,
+                "at": 0.77,
+                "y": 14
+              },
+              {
+                "at": 0.8,
                 "y": -1
+              },
+              {
+                "at": 0.84
+              },
+              {
+                "at": 1
+              }
+            ]
+          },
+          {
+            "name": "near-lid",
+            "origin": [
+              91,
+              76
+            ],
+            "frames": [
+              {
+                "at": 0
+              },
+              {
+                "at": 0.12
+              },
+              {
+                "at": 0.19,
+                "y": -4
+              },
+              {
+                "at": 0.43,
+                "y": -2
+              },
+              {
+                "at": 0.54,
+                "y": -6
+              },
+              {
+                "at": 0.71
+              },
+              {
+                "at": 0.746,
+                "y": 16
+              },
+              {
+                "at": 0.77,
+                "y": 16
+              },
+              {
+                "at": 0.8,
+                "y": -1
+              },
+              {
+                "at": 0.84
               },
               {
                 "at": 1
@@ -23020,32 +23151,32 @@
       },
       "variants": {
         "mini": {
-          "url": "/art/v4/gift-frogboard-smoke-circuit-mini.03012837ff46.svg",
+          "url": "/art/v4/gift-frogboard-smoke-circuit-mini.e0f084ca6f1b.svg",
           "width": 24,
           "height": 24,
-          "bytes": 1234,
-          "sha256": "03012837ff461a69fe4287b5292be64a7a2344ff2835e2990bc5fd187e47383a"
+          "bytes": 1872,
+          "sha256": "e0f084ca6f1b14ce69be2adce282c16d159a2b8037195d77458c99ab9129a534"
         },
         "card": {
-          "url": "/art/v4/gift-frogboard-smoke-circuit-card.fbf22c238ee3.svg",
+          "url": "/art/v4/gift-frogboard-smoke-circuit-card.32bc845be1f3.svg",
           "width": 256,
           "height": 256,
-          "bytes": 10402,
-          "sha256": "fbf22c238ee39af03475454db34fee45ea6b378b86bda433f17b320c98a62e53"
+          "bytes": 16007,
+          "sha256": "32bc845be1f3445cf157730d1faa60b9df904db2fca9b88605392f163a7e2c88"
         },
         "detail": {
-          "url": "/art/v4/gift-frogboard-smoke-circuit-detail.501745532064.svg",
+          "url": "/art/v4/gift-frogboard-smoke-circuit-detail.99676621a57e.svg",
           "width": 256,
           "height": 256,
-          "bytes": 14246,
-          "sha256": "5017455320647f1090261b749d2b97a76bf0deba6b73a2d6889d0fc182c2750b"
+          "bytes": 20453,
+          "sha256": "99676621a57e146873673b0e422e388e4709bdefbfc0d4421cd46d171a16280c"
         },
         "silhouette": {
-          "url": "/art/v4/gift-frogboard-smoke-circuit-silhouette.b373e9978a20.svg",
+          "url": "/art/v4/gift-frogboard-smoke-circuit-silhouette.ac033d4a78c1.svg",
           "width": 256,
           "height": 256,
-          "bytes": 568,
-          "sha256": "b373e9978a2080edc891ff2c7d9a0a4591d0739df06353ed189d89506ce1ce0a"
+          "bytes": 613,
+          "sha256": "ac033d4a78c1f66353ac7191d897cfcb3bff75b1cab6c826d68f03258951fd76"
         }
       },
       "sources": [],
@@ -23054,7 +23185,8 @@
       "newlyDrawn": [
         "optical miniature",
         "object geometry",
-        "eyelids",
+        "far-lid",
+        "near-lid",
         "frog-body",
         "frog-head",
         "circuit",
@@ -23079,10 +23211,10 @@
       "motif": "Circuit traces",
       "description": "Light follows the traces beneath the low switches.",
       "acquisitionPolicy": "capsule-only",
-      "artRevision": "atelier-02",
-      "edition": "atelier-02",
+      "artRevision": "atelier-03",
+      "edition": "atelier-03",
       "presentation": "Original layered artwork with named mechanical or textile parts",
-      "storyboard": "The sleepy frog leans over two keys. A tiny hello lights up as the heart cap jumps and seats again.",
+      "storyboard": "Pepe leans over two keys and blinks. A tiny hello lights up as the heart cap jumps and seats again.",
       "theme": "Afterhours Desk",
       "occasion": "Hello",
       "acquisition": "Open an eligible Choice Capsule, choose with family stamps or receive an owned copy.",
@@ -23099,7 +23231,7 @@
       "type": "gift",
       "series": "Frogboard",
       "material": "Glazed ceramic and rubber",
-      "alt": "Green glazed keys and a rubber frog resting on the keyboard.",
+      "alt": "Pepe rests his hands on the green glazed keys of a ceramic keyboard.",
       "artVersion": 4,
       "restingState": "Complete static layered illustration",
       "animationStates": [
@@ -23115,30 +23247,95 @@
         "duration": 2800,
         "layers": [
           {
-            "name": "eyelids",
+            "name": "far-lid",
             "origin": [
-              96,
-              64
+              133,
+              69
             ],
             "frames": [
               {
                 "at": 0
               },
               {
-                "at": 0.17,
+                "at": 0.12
+              },
+              {
+                "at": 0.19,
+                "y": -4
+              },
+              {
+                "at": 0.43,
+                "y": -2
+              },
+              {
+                "at": 0.54,
                 "y": -6
               },
               {
-                "at": 0.62,
-                "y": -5
+                "at": 0.71
               },
               {
-                "at": 0.75,
-                "y": 6
+                "at": 0.746,
+                "y": 14
               },
               {
-                "at": 0.79,
+                "at": 0.77,
+                "y": 14
+              },
+              {
+                "at": 0.8,
                 "y": -1
+              },
+              {
+                "at": 0.84
+              },
+              {
+                "at": 1
+              }
+            ]
+          },
+          {
+            "name": "near-lid",
+            "origin": [
+              91,
+              76
+            ],
+            "frames": [
+              {
+                "at": 0
+              },
+              {
+                "at": 0.12
+              },
+              {
+                "at": 0.19,
+                "y": -4
+              },
+              {
+                "at": 0.43,
+                "y": -2
+              },
+              {
+                "at": 0.54,
+                "y": -6
+              },
+              {
+                "at": 0.71
+              },
+              {
+                "at": 0.746,
+                "y": 16
+              },
+              {
+                "at": 0.77,
+                "y": 16
+              },
+              {
+                "at": 0.8,
+                "y": -1
+              },
+              {
+                "at": 0.84
               },
               {
                 "at": 1
@@ -23474,32 +23671,32 @@
       },
       "variants": {
         "mini": {
-          "url": "/art/v4/gift-frogboard-matcha-ceramic-mini.e0f538f0517a.svg",
+          "url": "/art/v4/gift-frogboard-matcha-ceramic-mini.dd6527726ab6.svg",
           "width": 24,
           "height": 24,
-          "bytes": 1237,
-          "sha256": "e0f538f0517a5a34146299098edc7cde79ae0fa81b5bcedcbf37b2e05b64f3bf"
+          "bytes": 1891,
+          "sha256": "dd6527726ab60174dda05bb10892fc6d4387faea4cc8a76a9ef050d5a9c74700"
         },
         "card": {
-          "url": "/art/v4/gift-frogboard-matcha-ceramic-card.f3e839e28390.svg",
+          "url": "/art/v4/gift-frogboard-matcha-ceramic-card.f2fb91307e4a.svg",
           "width": 256,
           "height": 256,
-          "bytes": 10557,
-          "sha256": "f3e839e283904383f9f2cda4a3009598d75bd7d2ae1f0680a9cd878b40271431"
+          "bytes": 16193,
+          "sha256": "f2fb91307e4ac046f654c3affb25b438c0eb4d894e65d46877509368e6c68b0e"
         },
         "detail": {
-          "url": "/art/v4/gift-frogboard-matcha-ceramic-detail.b1b211df59c3.svg",
+          "url": "/art/v4/gift-frogboard-matcha-ceramic-detail.e1f83d72b649.svg",
           "width": 256,
           "height": 256,
-          "bytes": 14140,
-          "sha256": "b1b211df59c3f66512d740a342834cab02e70ea2209ba0707bbe18d62040dbdf"
+          "bytes": 20378,
+          "sha256": "e1f83d72b649ada1d5a53028e2e78c32d7657818b07cc0fd853ad58f3aa94cfe"
         },
         "silhouette": {
-          "url": "/art/v4/gift-frogboard-matcha-ceramic-silhouette.9c4455ad90d8.svg",
+          "url": "/art/v4/gift-frogboard-matcha-ceramic-silhouette.11ccd9215380.svg",
           "width": 256,
           "height": 256,
-          "bytes": 571,
-          "sha256": "9c4455ad90d8e851dfd6c3e3d77fd742de5ee3ef57b8f52055bc7152bfe31632"
+          "bytes": 632,
+          "sha256": "11ccd921538093874c56c4cea9c94a8585d204a897d044e35215c381b504dbbd"
         }
       },
       "sources": [],
@@ -23508,7 +23705,8 @@
       "newlyDrawn": [
         "optical miniature",
         "object geometry",
-        "eyelids",
+        "far-lid",
+        "near-lid",
         "frog-body",
         "frog-head",
         "greeting",
@@ -23532,10 +23730,10 @@
       "motif": "Ripples",
       "description": "A soft finger slips on the polished heart key.",
       "acquisitionPolicy": "capsule-only",
-      "artRevision": "atelier-02",
-      "edition": "atelier-02",
+      "artRevision": "atelier-03",
+      "edition": "atelier-03",
       "presentation": "Original layered artwork with named mechanical or textile parts",
-      "storyboard": "The sleepy frog leans over two keys. A tiny hello lights up as the heart cap jumps and seats again.",
+      "storyboard": "Pepe leans over two keys and blinks. A tiny hello lights up as the heart cap jumps and seats again.",
       "theme": "Afterhours Desk",
       "occasion": "Hello",
       "acquisition": "Open an eligible Choice Capsule, choose with family stamps or receive an owned copy.",
