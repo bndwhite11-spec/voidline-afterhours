@@ -62,7 +62,18 @@
     const schedule=({resize=false}={})=>{if(destroyed)return;followResize=followResize||resize;if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const resized=followResize;followResize=false;render({bottomAnchor:resized&&follow,savedAnchor:resized&&!follow?readingAnchor:null});});};
     const onScroll=()=>{follow=feed.scrollHeight-feed.clientHeight-feed.scrollTop<80;readingAnchor=anchor();schedule();};feed.addEventListener('scroll',onScroll,{passive:true});
     if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(entries=>{let changed=false;for(const entry of entries){const key=entry.target.dataset.nativeKey,value=entry.borderBoxSize?.[0]?.blockSize||entry.contentRect?.height;if(value>0&&Math.abs((heights.get(key)||ESTIMATE)-value)>1){heights.set(key,value);changed=true;}}if(changed)schedule({resize:true});});}
-    return {update(next,{forceBottom=false}={}){items=next;render({bottomAnchor:forceBottom||follow});},jump(key,{align='center'}={}){render({targetKey:key,preserve:false});const node=nodes.get(key);node?.scrollIntoView?.({block:align});node?.focus?.({preventScroll:true});if(node){follow=feed.scrollHeight-feed.clientHeight-feed.scrollTop<80;readingAnchor=anchor();}schedule();return!!node;},latest(){follow=true;render({bottomAnchor:true,preserve:false});},refresh:schedule,stats:()=>({total:items.length,mounted:Number(feed.dataset.renderedRows)||0,cached:nodes.size}),destroy(){destroyed=true;observer?.disconnect();feed.removeEventListener('scroll',onScroll);if(frame&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(frame);nodes.clear();heights.clear();mediaState.clear();}};
+    // Only retain layout information. The destination must have reloaded
+    // the same row through the current session before it can be restored.
+    function readingPosition(){
+      return feed.scrollHeight-feed.clientHeight-feed.scrollTop<80?null:anchor();
+    }
+    function resumeReading(saved){
+      if(!saved||!items.some(item=>item.key===saved.key))return false;
+      follow=false;
+      render({savedAnchor:saved,targetKey:saved.key});
+      return true;
+    }
+    return {readingPosition,resumeReading,update(next,{forceBottom=false}={}){items=next;render({bottomAnchor:forceBottom||follow});},jump(key,{align='center'}={}){render({targetKey:key,preserve:false});const node=nodes.get(key);node?.scrollIntoView?.({block:align});node?.focus?.({preventScroll:true});if(node){follow=feed.scrollHeight-feed.clientHeight-feed.scrollTop<80;readingAnchor=anchor();}schedule();return!!node;},latest(){follow=true;render({bottomAnchor:true,preserve:false});},refresh:schedule,stats:()=>({total:items.length,mounted:Number(feed.dataset.renderedRows)||0,cached:nodes.size}),destroy(){destroyed=true;observer?.disconnect();feed.removeEventListener('scroll',onScroll);if(frame&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(frame);nodes.clear();heights.clear();mediaState.clear();}};
   }
   window.VoidNativeTimeline=Object.freeze({update(feed,items,options){let controller=controllers.get(feed);if(!controller){controller=create(feed);controllers.set(feed,controller);}controller.update(items,options);return controller;},get:feed=>controllers.get(feed)});
 })();

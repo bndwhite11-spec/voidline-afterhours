@@ -41,6 +41,21 @@ async function fixture(){
 }
 const channelURL=id=>'/api/live/channels/'+id+'/messages',messageURL=id=>'/api/live/messages/'+id;
 
+test('server management respects role limits, filters audit records and pins for participants',async()=>{
+ const f=await fixture();try{
+  const server='/api/live/communities/room/';
+  const message=await f.send(),pin=messageURL(message.id)+'/pin',body={active:true,acknowledgeStandard:true};
+  assert.equal((await f.call('member',pin,body)).status,403);
+  await f.ok('moderator',pin,body);
+  assert.equal((await f.ok('member','/api/live/channels/text-channel/pins')).messages[0].id,message.id);
+  assert.equal((await f.call('moderator',server+'members/member',{role:'moderator'})).status,403);
+  await f.ok('owner',server+'timeouts/member',{minutes:10,reason:'Review'});
+  assert.equal((await f.call('member',server+'audit')).status,403);
+  assert.equal((await f.ok('moderator',server+'audit?query=TIMEOUT')).total,1);
+  assert.equal((await f.ok('owner',server+'audit?query=unrelated')).total,0);
+ }finally{f.sqlite.close();}
+});
+
 test('unacknowledged community text stays fail-closed while explicit standard messages persist with truthful labels',async()=>{
  const f=await fixture();try{
   const rejected=await f.call('member',channelURL('text-channel'),{clientId:random(),text:'Not acknowledged'});assert.equal(rejected.status,503);assert.equal(rejected.data.error.code,'encryption_required');assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM live_messages').get().n,0);

@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   if (window.VoidTheme) return;
-  const palettes = Object.freeze({graphite:'#0e1013',midnight:'#121b2c',forest:'#14221f'});
+  const palettes = Object.freeze({graphite:'#0e1013',midnight:'#121b2c',forest:'#14221f',light:'#f5f7f4'});
   const defaults = Object.freeze({
     font:'15',highContrast:false,reducedMotion:false,simpleProfiles:false,
     palette:'graphite',background:palettes.graphite,accent:'#cbef84',density:'comfortable'

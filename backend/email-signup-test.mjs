@@ -51,6 +51,28 @@ function fixture({mail=true}={}){
  return {sqlite,db,env,auth,browser,start,complete,count,token,attempts,messages,advance:ms=>time+=ms,time:()=>time,failProvider:value=>providerFailure=value};
 }
 
+test('signup mail retains a valid invite fragment without allowing arbitrary redirects',async()=>{
+ const f=fixture();try{
+  const client=f.browser(),invite='f'.repeat(64);
+  await client.ok('/api/auth/register/email',{email:'invited@example.test',invite},202);
+  assert.ok(f.messages.at(-1).text.includes('#signup-email='+f.token()+'&join='+invite));
+  await client.ok('/api/auth/register/email',{email:'other@example.test',invite:'https://other.example'},202);
+  assert.ok(!f.messages.at(-1).text.includes('other.example'));
+ }finally{f.sqlite.close();}
+});
+
+test('availability requires a live signup proof or session and never consumes a signup',async()=>{
+ const f=fixture();try{
+  const {client,token}=await f.start(),path='/api/auth/username/check';
+  const body={username:'Email_Person',emailToken:token};
+  assert.deepEqual(await client.ok(path,body),{available:true});
+  assert.equal((await f.complete(client,token)).status,201);
+  assert.equal((await client.call(path,body)).status,400);
+  assert.deepEqual(await client.ok(path,{username:body.username}),{available:false});
+  assert.equal((await f.browser().call(path,{username:'another'})).status,401);
+ }finally{f.sqlite.close();}
+});
+
 test('signup inspection is repeatable, private and read-only even when the mail provider becomes unavailable',async()=>{
  const f=fixture();try{
   const pending=await f.start(' Private.Person@Example.Test '),record=f.sqlite.prepare('SELECT * FROM auth_registration_challenges').get();delete f.env.RESEND_API_KEY;

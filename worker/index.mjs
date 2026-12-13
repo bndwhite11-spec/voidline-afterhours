@@ -283,9 +283,15 @@ export async function handleLiveRequest(request,env) {
    }
    if(path.length===3&&path[2]==='audit'&&method==='GET'){
     requireThat(staff(member.role),403,'moderation_denied','Community staff can view its moderation log.');const {limit,offset}=paging(url);
-    const where="action LIKE 'community.%' AND json_extract(detail_json,'$.communityId')=?";
-    const total=(await query(db,'SELECT COUNT(*) AS n FROM admin_audit WHERE '+where,communityId).first()).n;
-    const events=(await query(db,'SELECT id,actor_id,action,target_type,target_id,detail_json,created_at FROM admin_audit WHERE '+where+' ORDER BY created_at DESC,id LIMIT ? OFFSET ?',communityId,limit,offset).all()).results.map(event=>({...event,detail:JSON.parse(event.detail_json),detail_json:undefined}));return json({events,total,page:pageInfo(limit,offset,total)});
+    const term=(url.searchParams.get('query')||'').trim().toLowerCase();
+    requireThat(term.length<=80,400,'invalid_search','Search by action, actor ID or target ID.');
+    const where="action LIKE 'community.%' AND json_extract(detail_json,'$.communityId')=?"+
+     (term?" AND (instr(lower(action),?) OR instr(lower(actor_id),?) OR instr(lower(target_id),?))":"");
+    const args=term?[communityId,term,term,term]:[communityId];
+    const total=(await query(db,'SELECT COUNT(*) AS n FROM admin_audit WHERE '+where,...args).first()).n;
+    const events=(await query(db,'SELECT id,actor_id,action,target_type,target_id,detail_json,created_at FROM admin_audit WHERE '+where+' ORDER BY created_at DESC,id LIMIT ? OFFSET ?',...args,limit,offset).all()).results.map(event=>({...event,detail:JSON.parse(event.detail_json),detail_json:undefined}));
+    requireThat(staff((await membership(db,communityId,user.id)).role),403,'moderation_denied','Staff access changed.');
+    return json({events,total,page:pageInfo(limit,offset,total)});
    }
    if(path.length===4&&path[2]==='members'&&method==='POST'){
     const target=await membership(db,communityId,path[3]);

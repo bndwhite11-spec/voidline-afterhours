@@ -30,6 +30,19 @@ async function fixture(){
  return {...f,accounts,call,ok,async close(){f.sqlite.close();}};
 }
 const tests=[];const test=(name,run)=>tests.push([name,run]);
+test('picker searches accepted friends only and drops a blocked contact',async()=>{
+ const f=await fixture();try{
+  const find=async(search,offset=0)=>(await f.ok('alice','/picker',{search,offset})).friends.map(x=>x.username);
+  const {request}=await f.ok('alice','/request',{username:'social_bobby'});
+  assert.deepEqual(await find(''),[]);
+  await f.ok('bobby','/requests/'+request.id+'/respond',{accept:true});
+  assert.deepEqual(await find('@SOCIAL_B'),['social_bobby']);
+  assert.deepEqual(await find('',1),[]);
+  assert.deepEqual(await find('claire'),[]);
+  await f.ok('bobby','/blocks',{accountId:f.accounts.alice.id,active:true});
+  assert.deepEqual(await find(''),[]);
+ }finally{await f.close();}
+});
 test('fresh registered accounts have no friends, requests, blocks or invented activity',async()=>{
  const f=await fixture();try{const list=await f.ok('alice');assert.deepEqual(list.friends,[]);assert.deepEqual(list.incoming,[]);assert.deepEqual(list.outgoing,[]);assert.deepEqual(list.blocked,[]);assert.deepEqual(list.counts,{friends:0,incoming:0,outgoing:0,blocked:0});assert.equal(list.settings.allowRequests,true);}finally{await f.close();}
 });

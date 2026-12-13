@@ -113,6 +113,65 @@ test('an email link is checked before profile or password fields appear', async 
   }finally{app.close();}
 });
 
+test('friend picker distinguishes matching names and removes participants without changing the draft',async()=>{
+ const app=await client({signedIn:true,handlers:{
+  '/api/social/picker':()=>({body:{friends:['alex_a','alex_b'].map(username=>({username,accountId:username,displayName:'Alex'}))}})
+ }});
+ try{
+  await until(()=>app.state().phase==='ready');
+  app.window.VoidHome.newNativeConversation();
+  const get=selector=>app.document.querySelector(selector);
+  await until(()=>get('[data-friend="alex_b"]'));
+  get('[name=name]').value='Study group';
+  for(const username of ['alex_b','alex_a'])get('[data-friend="'+username+'"]').click();
+  assert.equal(get('[name=usernames]').value,'alex_b,alex_a');
+  assert.match(get('.vh-picker').textContent,/3 of 16/);
+  get('[data-remove="alex_a"]').click();
+  assert.equal(get('[name=usernames]').value,'alex_b');
+  assert.equal(get('[name=name]').value,'Study group');
+ }finally{app.close();}
+});
+
+test('member management shows ownership transfer only to the owner and posts a scoped timeout',async()=>{
+ const app=await client({signedIn:true,handlers:{
+  '/api/live/communities/room/members':()=>({body:{members:[{id:'other',username:'other',role:'member',display_name:'Other'}]}}),
+  '/api/live/communities/room/timeouts/other':()=>({body:{updated:true}})
+ }});
+ try{
+  await until(()=>app.state().phase==='ready');
+  Object.assign(app.state(),{communityId:'room',communities:[{id:'room',role:'moderator',name:'Study'}]});
+  app.document.body.insertAdjacentHTML('beforeend','<button data-home="members">Members</button>');
+  app.click('members');await until(()=>app.document.querySelector('[data-home="manage-member"]'));
+  app.click('manage-member');
+  assert.equal(app.document.querySelector('[data-change="transfer"]'),null);
+  const form=app.document.querySelector('[data-change="timeout"]');
+  form.elements.reason.value='Repeated messages';form.requestSubmit();
+  await until(()=>app.calls.some(x=>x.url.endsWith('/timeouts/other')));
+  assert.equal(app.calls.find(x=>x.url.endsWith('/timeouts/other')).body.minutes,10);
+  await until(()=>app.document.querySelector('[data-home="manage-member"]'));
+  app.state().communities[0].role='owner';app.click('manage-member');
+  assert.ok(app.document.querySelector('[data-change="transfer"] input[required]'));
+ }finally{app.close();}
+});
+
+test('signup preserves an invite through email and limits repeat requests',async()=>{
+ const invite='d'.repeat(64),app=await client({hash:'#join='+invite});
+ try{
+  app.click('auth-register');app.type('email',email);app.submit();
+  await until(()=>app.form().dataset.linkSent);
+  app.submit();assert.equal(app.calls.filter(x=>x.url==='/api/auth/register/email').length,1);
+  assert.equal(app.calls.find(x=>x.url==='/api/auth/register/email').body.invite,invite);
+ }finally{app.close();}
+ const link=await client({hash:'#signup-email='+token+'&join='+invite});
+ try{
+  await until(()=>link.form('register'));
+  link.type('username','maple_reader');link.type('displayName','Maple Reader');
+  link.type('password',password);link.type('passwordConfirm',password);link.submit();
+  await until(()=>link.state().phase==='account-recovery');
+  assert.equal(link.window.location.hash,'#join='+invite);
+ }finally{link.close();}
+});
+
 test('password strength remains local and completed signup carries the same email proof', async () => {
   const app=await client({hash:'#signup-email='+token});try{
     await until(()=>app.form('register'));app.type('username','maple_reader');app.type('displayName','Maple Reader');

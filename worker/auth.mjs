@@ -112,10 +112,10 @@ export function createAuthService({now=()=>Date.now(),fetcher=(...args)=>fetch(.
   requireAuth(Number.isFinite(claims.iat)&&claims.iat<=Math.floor(now()/1000)+5&&claims.iat>=Math.floor(now()/1000)-600,401,'invalid_identity','The sign-in response is too old. Start again.');
   return claims;
  }
- async function deliverEmail(env,to,kind,token){
+ async function deliverEmail(env,to,kind,token,invite=''){
   requireAuth(emailConfigured(env),503,'email_not_configured','Email delivery has not been configured. Your existing login remains available.');
   const origin=configuration(env).origin,verify=kind==='verify',signup=kind==='signup';
-  const link=origin+'/#'+(signup?'signup-email=':verify?'verify-email=':'reset-password=')+token;
+  const link=origin+'/#'+(signup?'signup-email=':verify?'verify-email=':'reset-password=')+token+(signup&&invite?'&join='+invite:'');
   const subject=kind==='login'?'Your VOIDLINE sign-in code':kind==='code'?'Your VOIDLINE verification code':signup?'Create your Voidline account':verify?'Verify your Voidline email':'Reset your Voidline password';
   const text=kind==='login'?'Enter this sign-in code in the VOIDLINE browser where you entered your password: '+token+'\n\nIf you did not try to sign in, do not share this code. Review your account security.':kind==='code'
    ? 'Enter this verification code in the VOIDLINE account where you requested it: '+token+'\n\nIt expires in 10 minutes. If you did not request this code, ignore this email.'
@@ -241,6 +241,24 @@ export function createAuthService({now=()=>Date.now(),fetcher=(...args)=>fetch(.
     const result=await db.batch(writes);requireAuth(result[0]?.meta?.changes===1&&result[1]?.meta?.changes===1&&result.at(-2)?.meta?.changes===1,401,'invalid_reset','This reset link is unavailable or expired.');
     return authSuccess(db,token.account_id,plan,{recoveryCode:code});
    }
+   if(path==='/api/auth/username/check'){
+    requireAuth(request.method==='POST',405,'method_not_allowed','Use the account form.');
+    validateOrigin(request);
+    requireAuth(request.headers.get('x-voidline-auth')==='1',403,'request_denied','Open the account form in this app.');
+    const body=await readBody(request);
+    await authRateLimit(request,db,'username-check',20,time);
+    if(body.emailToken){
+     requireAuth(typeof body.emailToken==='string'&&/^[a-f0-9]{64}$/.test(body.emailToken),400,'invalid_signup_link','Request a new email link.');
+     const proof=await query(db,'SELECT 1 FROM auth_registration_challenges WHERE token_hash=? AND expires_at>?',await authHash(body.emailToken),time).first();
+     requireAuth(proof,400,'invalid_signup_link','This link expired or was used. Request another email.');
+    }else{
+     const user=await authenticate(request,env);
+     await validateSessionMutation(request,user,body);
+    }
+    const username=normalizeUsername(body.username);
+    const taken=await query(db,'SELECT 1 FROM live_accounts WHERE username=?',username).first();
+    return json({available:!taken});
+   }
    if(path==='/api/auth/register/email/inspect'){
     requireAuth(request.method==='POST',405,'method_not_allowed','Use the signup link in this app.');
     validateOrigin(request);requireAuth(request.headers.get('x-voidline-auth')==='1',403,'request_denied','Open the signup link in this app.');
@@ -255,7 +273,7 @@ export function createAuthService({now=()=>Date.now(),fetcher=(...args)=>fetch(.
     validateOrigin(request);
     requireAuth(request.headers.get('x-voidline-auth')==='1',403,'request_denied','Open the signup form in this app.');
     requireAuth(emailConfigured(env),503,'signup_delivery_unavailable','New password accounts require a verified email. Email delivery is currently unavailable. Existing accounts can still sign in.');
-    const email=emailValue((await readBody(request)).email);
+    const body=await readBody(request),email=emailValue(body.email);
     await authRateLimit(request,db,'signup-email',5,time);
     await authRateLimit(request,db,'signup-email-address',2,time,email);
     const token=random(),digest=await authHash(token);
@@ -263,7 +281,7 @@ export function createAuthService({now=()=>Date.now(),fetcher=(...args)=>fetch(.
      query(db,'DELETE FROM auth_registration_challenges WHERE expires_at<=?',time),
      query(db,'INSERT INTO auth_registration_challenges(token_hash,email,expires_at) VALUES(?,?,?)',digest,email,time+10*60000)
     ]);
-    try{await deliverEmail(env,email,'signup',token);}
+    try{await deliverEmail(env,email,'signup',token,typeof body.invite==='string'&&/^[a-f0-9]{64}$/.test(body.invite)?body.invite:'');}
     catch(error){await query(db,'DELETE FROM auth_registration_challenges WHERE token_hash=?',digest).run();throw error;}
     return json({accepted:true,message:'Check your inbox for a link to finish creating your account.'},202);
    }

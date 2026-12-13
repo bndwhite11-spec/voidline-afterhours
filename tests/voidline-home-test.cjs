@@ -144,6 +144,14 @@ test('background profile and gift refreshes preserve the active composer node, t
 test('optional Google uses its real provider route only when configured',async()=>{
  const app=client({guest:true,google:{configured:true,signInPath:'/api/auth/google/start'}});await app.start();const html=app.nodes.get('home-root').innerHTML;assert.match(html,/Continue with Google/);assert.match(html,/href="\/api\/auth\/google\/start\?returnTo=/);assert.doesNotMatch(html,/auth\/chatgpt|Google sign-in is not configured/);assert.ok(!app.calls.some(call=>call.url.includes('/google/')));
 });
+test('composer markup keeps quotes, spoilers and inline code inert',async()=>{
+ const app=client();await app.start();
+ const html=app.api.formatText('*note* ~~old~~ ||<img>|| `*plain*`\n> <script>');
+ assert.match(html,/<em>note<\/em> <s>old<\/s>/);
+ assert.match(html,/hidden>&lt;img&gt;/);
+ assert.match(html,/<code>\*plain\*<\/code>/);
+ assert.match(html,/vh-quote.*&lt;script&gt;/);
+});
 test('message formatting escapes markup and renders only explicit safe links and code',async()=>{
  const app=client();await app.start();const html=app.api.formatText('<img src=x onerror=evil()> **safe** `</code><script>` https://example.test/a?q="x" javascript:alert(1)');assert.match(html,/&lt;img/);assert.match(html,/<strong>safe<\/strong>/);assert.match(html,/<code>&lt;\/code&gt;&lt;script&gt;<\/code>/);assert.match(html,/rel="noopener noreferrer"/);assert.doesNotMatch(html,/<script>|<img |href="javascript:/);
 });

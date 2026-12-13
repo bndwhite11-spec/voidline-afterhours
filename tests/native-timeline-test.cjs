@@ -29,6 +29,18 @@ function setup(){
  return{api:context.window.VoidNativeTimeline,feed,document,select:value=>selection=value,get selection(){return selection;},resize(node,height){node.height=height;for(const observer of resizes)if(!observer.disconnected)observer.callback([{target:node,borderBoxSize:[{blockSize:height}]}]);},flush(){for(let i=0;i<10&&frames.size;i++){const jobs=[...frames.values()];frames.clear();jobs.forEach(fn=>fn());}},Node};
 }
 const items=(count,start=0)=>Array.from({length:count},(_,i)=>({key:'message:'+(start+i),html:`<article data-native-key="message:${start+i}" data-native-message="${start+i}" data-height="80"><p>Message ${start+i}</p></article>`}));
+test('a reopened timeline restores an authorized anchor without taking focus',()=>{
+ const app=setup(),rows=items(300);
+ const first=app.api.update(app.feed,rows);
+ app.feed.scrollTop=8000;app.feed.emit('scroll');app.flush();
+ const saved=first.readingPosition();assert.ok(saved);
+ first.destroy();
+ const next=setup(),timeline=next.api.update(next.feed,rows.slice(3));
+ assert.equal(timeline.resumeReading({key:'unavailable',offset:10}),false);
+ assert.equal(timeline.resumeReading(saved),true);
+ assert.deepEqual({...timeline.readingPosition()},{...saved});
+ assert.equal(next.document.activeElement,null);
+});
 test('ten thousand records mount a bounded variable-height window with real top and bottom spacers',()=>{
  const app=setup(),controller=app.api.update(app.feed,items(10000));assert.ok(controller.stats().mounted<60);assert.equal(controller.stats().total,10000);assert.ok(parseFloat(app.feed.children[0].style.height)>700000);app.feed.scrollTop=400000;app.feed.emit('scroll');app.flush();assert.ok(controller.stats().mounted<60);assert.ok(parseFloat(app.feed.children.at(-1).style.height)>300000);assert.ok(app.feed.children.some(node=>node.dataset.nativeMessage&&Number(node.dataset.nativeMessage)>4000&&Number(node.dataset.nativeMessage)<6000));
 });

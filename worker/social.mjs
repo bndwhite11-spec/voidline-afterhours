@@ -33,6 +33,24 @@ export async function handleSocialRequest(request,env){
   check(['GET','POST'].includes(request.method),405,'method_not_allowed','This method is not supported.');
   const user=await authenticate(request,env),db=env.DB,now=Date.now();
   const me=await q(db,'SELECT onboarding_complete FROM live_accounts WHERE id=?',user.id).first();check(me?.onboarding_complete,409,'onboarding_required','Choose a username before adding friends.');
+  if(request.method==='POST'&&path.length===1&&path[0]==='picker'){
+   const body=await bodyOf(request);
+   await validateSessionMutation(request,user,body);
+   await authRateLimit(request,db,'friend-picker',90,now,user.id);
+   const term=String(body.search||'').trim().replace(/^@/,'').toLowerCase().slice(0,64);
+   const offset=Number(body.offset||0);
+   check(Number.isSafeInteger(offset)&&offset>=0,400,'invalid_page','Choose a valid page.');
+   const rows=await q(db,`SELECT DISTINCT a.id AS accountId,a.username,a.display_name AS displayName,a.avatar
+    FROM social_requests r JOIN live_accounts a ON a.id=CASE WHEN r.sender_id=? THEN r.recipient_id ELSE r.sender_id END
+    WHERE (r.sender_id=? OR r.recipient_id=?) AND r.state='accepted' AND ${blockedSQL}
+    AND a.username IS NOT NULL AND a.account_status='active'
+    AND (instr(a.username,?) OR instr(lower(a.display_name),?))
+    ORDER BY a.username LIMIT 21 OFFSET ?`,user.id,user.id,user.id,term,term,offset).all();
+   const friends=rows.results.slice(0,20);
+   const avatars=await profileAvatarsForViewer(db,user.id,friends.map(person=>person.accountId));
+   for(const person of friends)Object.assign(person,avatars.get(person.accountId)||unavailableAvatar);
+   return json({friends,more:rows.results.length>20});
+  }
   if(request.method==='GET'&&path.length===0){
    const limit=Number(url.searchParams.get('limit')||30),offset=Number(url.searchParams.get('offset')||0);
    check(Number.isSafeInteger(limit)&&limit>=1&&limit<=50&&Number.isSafeInteger(offset)&&offset>=0,400,'invalid_page','Choose a page size from 1 to 50.');
