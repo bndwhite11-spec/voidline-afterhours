@@ -4,6 +4,7 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {JSDOM}=require('jsdom');
 const source=readFileSync(join(__dirname,'../dist/collector.js'),'utf8');
+const families=require('../src/collectibles/choice-v4-tables.json');
 const cases=[];
 const delay=ms=>new Promise(done=>setTimeout(done,ms));
 const held=()=>{let done;const promise=new Promise(resolve=>done=resolve);return {promise,done};};
@@ -68,6 +69,111 @@ cases.push(['a different family submitted from another tab is reconciled without
   await f.choose();f.w.localStorage.setItem('voidline.capsule.pending.v1.a.capsule-1',JSON.stringify({familyId:'plush',clientId:'another-tab'}));
   await f.click('[data-cl="open"]');await wait(()=>f.text().includes('Retry same opening'));assert.equal(f.opens().length,0);
   assert.equal(f.has('[data-family="plush"]').getAttribute('aria-pressed'),'true');
+ }finally{f.end();}
+}]);
+// Exercise the actual packaging and verified local detail renderer. Control the
+// handoff timer and animation promises independently so Skip can race either.
+function revealFixture(family,reduced=false){
+ const f=fixture({reduced}),{w,host}=f;
+ const model={...family.models[0],type:'gift',familyName:family.name};
+ const request=host.app.request;
+ host.app.request=async(path,body)=>{
+  const data=await request(path,body);
+  if(data.families)data.families=[family];
+  if(data.opening)Object.assign(data.opening,{model,modelId:model.id,familyId:family.id,tableVersion:family.tableVersion,weight:model.weight});
+  return data;
+ };
+ const timers=new Map(),tracks=[],loads=[];
+ w.setTimeout=(fn,ms)=>{timers.set(fn,ms);return fn;};
+ w.clearTimeout=fn=>timers.delete(fn);
+ Object.defineProperty(w,'crypto',{value:require('node:crypto').webcrypto});
+ w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;
+ w.fetch=async url=>{
+  assert.match(url,/^\/art\/v4\/[a-z\d-]+-detail\.[a-f\d]{12}\.svg$/);
+  loads.push(url);
+  return new Response(readFileSync(join(__dirname,'../dist',url)),{headers:{'content-type':'image/svg+xml'}});
+ };
+ w.Element.prototype.animate=function(){
+  const {promise,done}=held();
+  tracks.push({node:this,done});
+  return {finished:promise,cancel:done};
+ };
+ for(const script of ['capsule-stage.js','collectible-art.js'])w.eval(readFileSync(join(__dirname,'../dist',script),'utf8'));
+ host.items=()=>[model];
+ host.model=id=>id===model.id?model:null;
+ host.art=(id,large,label)=>large?w.VoidCollectibleArt.detail(id,label):w.VoidCollectibleArt.render(id,false,label);
+ function handoff(){
+  const resume=[...timers.keys()].find(fn=>timers.get(fn)===820);
+  assert(resume,family.id+' missing timed handoff');
+  return resume;
+ }
+ return {...f,model,tracks,timers,loads,handoff};
+}
+cases.push(['all capsule families open over the selected gift and play its verified detail once',async()=>{
+ const entries=new Set();
+ for(const family of families){
+  const f=revealFixture(family);
+  try{
+   await f.panel();await f.click('[data-cl="open"]');
+   await wait(()=>f.has('.cl-reveal[data-cl-state="revealing"]'));
+   assert.equal(f.opens()[0].body.familyId,family.id);
+   const stage=f.has('.cl-reveal[data-vc-entry]');
+   assert(stage,family.id);
+   entries.add(stage.dataset.vcEntry);
+   const front=stage.querySelector('.vc-case-front-plane[aria-hidden="true"] use');
+   const drawing=stage.querySelector('.vc-capsule-stage.is-open svg > g[id]');
+   assert.equal(front?.getAttribute('href'),'#'+drawing.id,family.id);
+   assert(drawing.matches('.vc-case-shell,.vc-case-insert'),family.id+' projected fasteners must not reappear');
+   assert(stage.querySelector('.cl-art[aria-hidden="true"] .va-scene'),family.id);
+   assert(stage.querySelector('[data-cl="skip"]'));
+   assert.equal(f.announcements.length,0);assert.equal(f.tracks.length,0);
+   const resume=f.handoff();
+   f.timers.delete(resume);
+   const playing=resume();
+   await wait(()=>f.tracks.length);
+   for(const track of f.tracks){
+    assert.equal(track.node.closest('.va-scene').dataset.artObject,f.model.id);
+    track.done();
+   }
+   await wait(()=>f.has('.cl-result'));
+   await playing;
+   assert.equal(f.has('.cl-result').dataset.model,f.model.id);
+   assert.equal(f.has('.cl-result').dataset.instance,f.receipt().instanceId);
+   assert.equal(f.loads.length,1);assert.equal(f.opens().length,1);
+   assert.equal(f.announcements.length,1);
+  }finally{f.end();}
+ }
+ assert.deepEqual(entries,new Set(['soft','switch','hinge','weight','sleeve','glass','lift']));
+}]);
+cases.push(['Skip cancels a prepared entrance and Replay reuses the same copy despite a late handoff',async()=>{
+ const f=revealFixture(families.find(a=>a.id==='buffer-cat'));
+ try{
+  await f.panel();await f.click('[data-cl="open"]');
+  await wait(()=>f.has('.cl-reveal[data-cl-state="revealing"]'));
+  const stale=f.handoff();
+  await f.click('[data-cl="skip"]');
+  assert(!f.timers.has(stale));assert(!f.has('.cl-reveal'));
+  const instance=f.has('.cl-result').dataset.instance;
+  assert.equal(f.w.document.activeElement.dataset.cl,'view-copy');
+  await f.click('[data-cl="replay"]');
+  await wait(()=>f.has('.cl-reveal[data-cl-state="revealing"]'));
+  const obsolete=stale();
+  await delay(0);assert.equal(f.tracks.length,0);
+  await obsolete;
+  const current=f.handoff();
+  f.w.document.documentElement.classList.add('vh-reduced-motion');
+  f.w.dispatchEvent(new f.w.Event('voidline:theme'));
+  assert(!f.timers.has(current));assert.equal(f.has('.cl-result').dataset.instance,instance);
+  assert.equal(f.loads.length,1);assert.equal(f.opens().length,1);
+  assert.equal(f.announcements.length,1);
+ }finally{f.end();}
+}]);
+cases.push(['reduced motion bypasses the entire capsule entrance and detail download',async()=>{
+ const f=revealFixture(families[0],true);
+ try{
+  await f.panel();await f.click('[data-cl="open"]');
+  assert.equal(f.has('.cl-result').dataset.model,f.model.id);
+  assert(!f.has('.cl-reveal'));assert.equal(f.loads.length,0);assert.equal(f.tracks.length,0);
  }finally{f.end();}
 }]);
 cases.push(['skip aborts pending media immediately and a late load never restarts presentation',async()=>{

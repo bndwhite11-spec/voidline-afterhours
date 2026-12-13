@@ -509,9 +509,11 @@
       s.node.innerHTML='<div class="cl-reveal" data-cl-state="committed"><div class="cl-reveal-box" data-cl-packing></div>'+artStage(m,true)+'<p data-cl-status role="status">Preparing your gift…</p>'+button('skip','Skip reveal')+'</div>';
       const wrap=s.node.firstElementChild,stage=wrap.querySelector('.cl-object'),packing=wrap.querySelector('[data-cl-packing]');
       wrap.querySelector('.cl-art').setAttribute('aria-hidden','true');
-      capsuleArt(packing,s.opening.familyId);const run={abort:new AbortController(),stage,player:null};playback=run;
+      const run={abort:new AbortController(),stage,player:null};playback=run;
       const active=()=>visible(s)&&playback===run&&!run.abort.signal.aborted;
       try{
+        capsuleArt(packing,s.opening.familyId);
+        window.VoidlineCapsuleStage?.prepareReveal?.(wrap,s.opening.familyId);
         run.slow=setTimeout(()=>{if(active()){run.delayed=true;finish(s,'Animation loading… Your gift is saved.',true);}},950);
         const loaded=await Promise.race([Promise.resolve(art?.prepare?.(stage,m.id,{detail:true,signal:run.abort.signal})),new Promise(done=>{timer=setTimeout(()=>done(null),7500);})]);
         if(!active())return;clearTimeout(run.slow);clearTimeout(timer);timer=null;
@@ -524,9 +526,13 @@
             const player=await art.preview(stage,m.id,{detail:true,signal:run.abort.signal});if(!active()){player?.stop?.();return;}
             run.player=player;
             if(!player?.played){finish(s,'Showing the resting artwork.');return;}
-            await player.finished;if(active())finish(s);
+            await player.finished;
+            if(active()){
+              finish(s);
+              s.node.querySelector('.cl-result')?.setAttribute('data-from-reveal','');
+            }
           }catch{if(active())finish(s,'The motion was interrupted. Your copy is saved.');}
-        },600);
+        },820);
       }catch{if(active())finish(s,'The motion is unavailable. Your copy is saved.');}
     }
     function onVisibility(){

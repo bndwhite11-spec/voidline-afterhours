@@ -17,13 +17,17 @@ const runtime=require('esbuild').buildSync({entryPoints:[path.join(__dirname,'..
   const stage=w.VoidlineCapsuleStage;
   const drawings=tables.map(f=>stage.create(d,f.id));
   assert.equal(drawings.length,16);
-  assert.equal(new Set(drawings.map(n=>n.innerHTML)).size,16);
+  // Ignore auto-generated paint IDs when comparing the actual artwork.
+  const drawingID=node=>node.querySelector('svg > g[id]').id;
+  const drawing=node=>node.innerHTML.replaceAll(drawingID(node),'pack');
+  assert.equal(new Set(drawings.map(drawingID)).size,16);
+  assert.equal(new Set(drawings.map(drawing)).size,16);
   assert.ok(drawings.every(n=>n.getAttribute('aria-hidden')==='true'&&n.querySelectorAll('path').length>=6));
   assert.ok(drawings[0].querySelector('.vc-case-flap-right'));
   assert.ok(drawings[1].querySelector('.vc-case-clip-b'));
   assert.ok(drawings[2].querySelector('.vc-case-spine'));
   const styles=['plain','thanks','congratulations','birthday','goodnight'];
-  assert.equal(new Set(styles.map(s=>stage.create(d,null,s).outerHTML)).size,5);
+  assert.equal(new Set(styles.map(s=>drawing(stage.create(d,null,s)))).size,5);
   assert.ok(!stage.create(d,'<img src=x>','<script>').outerHTML.includes('<script>'));
   console.log('PASS All sixteen family packages and five fixed occasion wraps are distinct, decorative graphics.');
   const starts=[],stops=[];
@@ -37,10 +41,11 @@ const runtime=require('esbuild').buildSync({entryPoints:[path.join(__dirname,'..
   w.AudioContext=Audio;
   stage.prime();stage.intro('pepe-keycap');assert.equal(starts.length,0);
   w.localStorage.setItem('voidline.collectible.sound.one','1');
-  stage.prime();stage.intro('pepe-keycap');assert.deepEqual(starts,[1,1.06,1.46]);
-  stage.stop();assert.equal(stops.filter(t=>!t).length,3);
-  w.VoidHome.state.account.id='two';stage.prime();stage.intro('pepe-keycap');assert.equal(starts.length,3);
-  console.log('PASS Packaging sound requires opt-in, follows the clips and spring, and stops on cancellation and account change.');
+  stage.prime();stage.intro('pepe-keycap');
+  assert.deepEqual(starts.map(t=>Math.round((t-1)*1000)),[100,160,485,540,620]);
+  stage.stop();assert.equal(stops.filter(t=>!t).length,starts.length);
+  w.VoidHome.state.account.id='two';stage.prime();stage.intro('pepe-keycap');assert.equal(starts.length,5);
+  console.log('PASS Packaging sound requires opt-in, follows the clips, spring and reveal, and stops on cancellation and account change.');
   const {artCatalog,artSVG}=await import('../src/art/catalog.mjs');
   const {objectClip,shortClip}=await import('../src/art/performance.mjs');
   let checked=0;

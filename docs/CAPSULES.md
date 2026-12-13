@@ -24,6 +24,14 @@ New installations with migrations through `0019_afterhours_edition` issue `after
 
 See [the frozen tables](../src/collectibles/choice-v4-tables.json) and [new artwork digests](../src/collectibles/choice-v4-assets.json). Keep v1–v3 tables and asset maps available. Publish changes to an existing pool under a new edition ID. The original 37 free gifts remain separate.
 
+### Opening a capsule
+
+[Watch Buffer Cat reveal Midnight Velvet](capsule-reveal.mp4). The clip includes the optional sound effects. In the app, enable **Gift sounds on this device** to hear them.
+
+The server saves the award before the case opens. The package releases its fasteners, the collectible rises or slides out, and its own animation begins after 820 milliseconds. Each of the 16 families has its own packaging. The still result appears immediately with reduced motion.
+
+Choose **Skip reveal** to go straight to the receipt or **Replay reveal** to see the same gift again. Neither action spends a capsule or changes the outcome. If the artwork loads slowly, the receipt becomes available first.
+
 ### Stamps and completion
 
 Every committed earned opening contributes one credit to its family. The ledger reads the original opening itself. The same rule covers historical and current openings, even after a copy has moved. Weekly participation records do not enter the ledger. Receiving, replaying or claiming gifts and choosing a model with stamps earn zero credits.
