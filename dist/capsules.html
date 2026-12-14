@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>VOIDLINE · Gift gallery</title>
+<link rel="stylesheet" href="/capsules.css">
+</head>
+<body>
+<svg width="0" height="0" class="sr" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol viewBox="0 0 24 24" id="i-mute"><path d="M11 5 6 9H3v6h3l5 4ZM16 10l5 5M16 15l5-5"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-sound"><path d="M11 5 6 9H3v6h3l5 4ZM15 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-replay"><path d="M4 4v6h6M4 10a8.25 8.25 0 1 1 2 8"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-play"><path d="M7 4 20 12 7 20Z" fill="currentColor"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-skip"><path d="M6 5 16 12 6 19Z" fill="currentColor"/><path d="M19 5V19"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-still"><path d="M4 4h16v16H4ZM4 16l5-5 4 4 2-2 5 5"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-prev"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-next"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-grid"><rect x="3" y="3" width="7" height="7" rx="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.7"/><rect x="14" y="14" width="7" height="7" rx="1.7"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-close"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-search"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-box"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10L3 7m9 5 9-5m-9 5v10M7.5 4.5l9 5"/></symbol>
+</svg>
+<header class="mast">
+  <div class="wordmark"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M0 2h10l11 20H11zm17 0h10l11 20H28z"/></svg>VOIDLINE</div>
+  <span class="title">Gift gallery</span>
+  <button id="browse" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-grid"/></svg>Cases</button>
+  <button id="sound" aria-pressed="false" title="Enable gift sounds"><svg aria-hidden="true"><use href="#i-mute"/></svg><span>Sound off</span></button>
+</header>
+<main>
+  <div id="dock">
+    <aside id="panel" aria-label="All cases">
+      <div class="panel-head"><h1>All cases</h1><span>99 gifts</span>
+        <button id="close" aria-label="Close cases"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <label class="lookup">
+        <svg aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="search" type="search" autocomplete="off" aria-label="Search gifts, families and rarities" placeholder="Search gifts or rarities">
+        <kbd>/</kbd>
+      </label>
+      <div id="filters" class="segments" role="group" aria-label="Case filters">
+        <button data-scope="all" aria-pressed="true">All</button>
+        <button data-scope="capsule" aria-pressed="false">Capsules</button>
+        <button data-scope="standard" aria-pressed="false">Standard</button>
+      </div>
+      <nav id="families" aria-label="Choose a case"></nav>
+      <p class="sr" id="searchStatus" role="status"></p>
+      <div id="empty" hidden>No matching gifts. Try another name or rarity.<button id="clear">Clear filters</button></div>
+    </aside>
+  </div>
+  <section id="exhibit" aria-label="Opening preview">
+    <div id="show">
+      <div id="theater">
+        <div class="theater-head">
+          <div class="segments" role="group" aria-label="Artwork view"><button id="sealed">Sealed case</button><button id="gift">Gift</button></div>
+          <span id="counter"></span>
+        </div>
+        <div id="frame"></div>
+        <div id="controls">
+          <button id="prev" title="Previous gift (Left arrow)" aria-label="Previous gift"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+          <button id="play">Open case</button>
+          <button id="next" title="Next gift (Right arrow)" aria-label="Next gift"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+        </div>
+        <label class="toggle"><input id="auto" type="checkbox">Play next automatically</label>
+        <div role="status" id="note"></div>
+      </div>
+      <div id="details">
+        <div aria-live="polite" aria-atomic="true">
+          <div id="meta"><span id="collection"></span><span id="tier"></span></div>
+          <h2 id="family"></h2>
+          <h3 id="model"></h3>
+        </div>
+        <p id="description"></p>
+        <div class="variant-heading"><h3 id="variantLabel">Choose a variant</h3><span id="total"></span></div>
+        <div id="variants" role="group" aria-label="Available gifts"></div>
+        <p class="fine">Preview only · No capsules spent or gifts awarded.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="library" aria-label="Browse cases"></dialog>
+<noscript>Open this gallery in a browser with JavaScript enabled to watch the animations.</noscript>
+<script defer src="/capsule-3d.js"></script>
+<script defer src="/capsules-cards.js"></script>
+<script defer src="/capsules-details.js"></script>
+<script defer src="/capsules.js"></script>
+</body></html>

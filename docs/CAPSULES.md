@@ -26,22 +26,26 @@ See [the frozen tables](../src/collectibles/choice-v4-tables.json) and [new artw
 
 ### Opening a capsule
 
-[Compare all six rarity animations](capsule-rarities.mp4). The comparison is silent. In the app, enable **Gift sounds on this device** to hear the case mechanism and the musical cue.
+Watch the [16 capsule families](capsule-families.mp4) and [six Standard series](capsule-standard.mp4) open side by side, or compare the [illustrated rarity finishes](capsule-rarities.mp4). The clips are silent. In the app, enable **Gift sounds on this device** to hear the mechanism and the musical cue.
 
-Each family uses the same closed case for all its outcomes. The saved design determines the small objects that fly out of the case. Its recorded rarity selects the music and the finish behind the gift. The label appears as the gift starts its own performance. Opening and replaying use the same receipt.
+Open **Collection → Preview all openings** or visit [the gallery](https://voidline-afterhours.pipedcactus1.chatgpt.site/capsules.html). Search by gift name, family or rarity. Select a case to see its variants, switch between the sealed case and gift, or play through the catalog. Copy the URL to share a specific design. For example, `/capsules.html#gift-buffer-cat-midnight-velvet` opens Midnight Velvet.
 
-| Rarity | Reveal |
+The gallery includes all 99 designs. The 16 capsule families contain 62 outcomes. The other 37 gifts belong to six Standard series and have their own preview cases. Standard gifts have no tier or drop chance. The viewer uses public artwork and has no account or award operations. The contents of an earned capsule always follow its original edition.
+
+Each capsule family has a single sealed appearance. Only after release does the receipt select the color, motion, music and small objects that accompany the gift.
+
+| Rarity | Release |
 | --- | --- |
-| Common | A silver ripple expands under the gift. |
-| Uncommon | Two green laurel branches unfurl. |
-| Rare | Blue crystals spread into a ring. |
-| Epic | Two violet squares turn in opposite directions around the gift. |
+| Common | Pearl ripples expand above the rim. |
+| Uncommon | Green leaves grow along two curving branches. |
+| Rare | Blue prisms spread into a ring. |
+| Epic | A violet helix uncoils around the gift. |
 | Legendary | Gold wings open around a rising sun. |
-| Mythic | A multicolored corona expands behind two crossing orbits. |
+| Mythic | Six comets sweep around a multicolored eclipse. |
 
-To preview the 62 designs offline, run `npm run build` and then `npm run preview:capsules`. Open `VOIDLINE-Capsules.html` in a browser. The gallery embeds the public artwork and player. It has no access to accounts or award operations. Choosing a rarity here only selects a preview. In VOIDLINE, the available outcomes and probabilities remain those of the issued capsule.
+The server saves the award before the case opens. On a WebGL 2 device, the latch turns, the family mechanism opens and the gift takes over after about two seconds. The illustrated fallback has a shorter 820 millisecond handoff. Reduced motion shows the resting artwork immediately. Switching away, skipping or closing the dialog releases the animation resources.
 
-The server saves the award before the case opens. The package releases its fasteners, the collectible rises or slides out, and its own animation begins after 820 milliseconds. Each of the 16 families has its own packaging. The still result appears immediately with reduced motion.
+For an offline copy, run `npm run build` and then `npm run preview:capsules`. Open `VOIDLINE-Capsules.html` in a browser. The file embeds the renderer and both artwork sizes. No external graphics service is required.
 
 Choose **Skip reveal** to go straight to the receipt or **Replay reveal** to see the same gift again. Neither action spends a capsule or changes the outcome. If the artwork loads slowly, the receipt becomes available first.
 

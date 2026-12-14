@@ -1,4 +1,5 @@
 /* Presentation only. No request, entitlement or transfer state lives here. */
+import {standardCases} from './standard.mjs';
 import {craftCases} from './craft.mjs';
 import {techCases} from './tech.mjs';
 import {softCases} from './soft.mjs';
@@ -69,7 +70,7 @@ const star='M112 46 117 57 130 58 121 68 123 79 112 74 102 79 103 66 95 59 107 5
 const moon='M114 45A16 16 0 1 0 130 66A18 18 0 0 1 114 45Z';
 const kit={path,line,part,circle,brand,stitch,repeat,base,lid,latch,seal,carton,sleeve,brass,paper,bands};
 const packages=new Map(Object.entries({
-  ...craftCases(kit),...techCases(kit),...softCases(kit),...natureCases(kit)
+  ...craftCases(kit),...techCases(kit),...softCases(kit),...natureCases(kit),...standardCases(kit)
 }));
 function wrapping(occasion){
   if(occasion==='plain')return sleeve('#a1b3a3','#698378',brand(108,101));
@@ -105,7 +106,7 @@ const entries=new Map([
   ['switch',['pepe-keycap','frogboard']],
   ['hinge',['midnight-tape','pocket-terminal']],
   ['weight',['copium-reserve','plot-armour-duck']],
-  ['sleeve',['copium-cartridge','egoists-volume','still-awake-pager']],
+  ['sleeve',['classic-cartridges','copium-cartridge','egoists-volume','still-awake-pager']],
   ['glass',['touch-grass-terrarium','shared-umbrella']]
 ].flatMap(([kind,families])=>families.map(family=>[family,kind])));
 function prepareReveal(wrap,family,model){
@@ -286,4 +287,28 @@ document.addEventListener('close',event=>{if(event.target.id==='home-dialog')sto
 window.addEventListener('voidline:theme',()=>{if(reduced())stop();observeScene();});
 window.addEventListener('pagehide',stop);
 window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',event=>{if(event.matches)stop();observeScene();});
-window.VoidlineCapsuleStage=Object.freeze({create,prepareReveal,wrap,tap,stop,prime,intro,performance,mute,ambientSetting});
+// Optional enhancement. Loading a large 3D renderer must never hold up
+// Collection, a network draw, or a previously saved receipt.
+let engine;
+function loadCases(){
+  if(reduced()||!window.WebGL2RenderingContext)return;
+  if(!window.VoidCapsule3D&&!engine){
+    engine=new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.src='/capsule-3d.js';
+      script.onload=()=>resolve(window.VoidCapsule3D);
+      script.onerror=()=>{engine=null;resolve(null);script.remove();};
+      document.head.append(script);
+    });
+  }
+  return window.VoidCapsule3D||engine;
+}
+function enhance(container,family){
+  const initial=container.firstElementChild;
+  Promise.resolve(loadCases()).then(renderer=>{
+    if(container.isConnected&&container.firstElementChild===initial&&!reduced()){
+      renderer?.still(container,family);
+    }
+  });
+}
+window.VoidlineCapsuleStage=Object.freeze({create,loadCases,enhance,prepareReveal,wrap,tap,stop,prime,intro,performance,mute,ambientSetting});

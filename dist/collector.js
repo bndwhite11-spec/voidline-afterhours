@@ -7,6 +7,18 @@
   const date = value => Number.isFinite(Number(value)) && value != null ? new Date(Number(value)).toLocaleString() : 'Date unavailable';
   const percent = (weight,total) => total > 0 ? new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2}).format(weight / total) : 'Unavailable';
 
+  function previewLink(modelId='') {
+    const gifts=(window.VoidCollectibleArt?.items?.()||[]).filter(item=>item.type==='gift');
+    if(modelId&&!gifts.some(item=>item.id===modelId))return '';
+    const href='/capsules.html'+(modelId?'#'+encodeURIComponent(modelId):'');
+    const title=modelId?'Preview opening':'Preview all openings';
+    const note=(gifts.length&&!modelId?gifts.length+' gifts · ':'')+'Free preview. No capsule used or gift awarded.';
+    return '<a class="cl-opening-link'+(modelId?' cl-opening-model':'')+'" href="'+href+'" target="_blank" rel="noopener noreferrer" aria-label="'+title+'. '+note+' Opens in a new tab.">'+
+      '<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 4.5a1 1 0 0 1 1.5-.86l13 7.5a1 1 0 0 1 0 1.72l-13 7.5A1 1 0 0 1 6 19.5Z"/></svg>'+
+      '<span>'+title+(modelId?'':'<small>'+note+'</small>')+'</span>'+
+      '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M6 18 18 6M7 6h11v11"/></svg></a>';
+  }
+
   function create(host) {
     const {app,esc} = host;
     const $ = selector => document.querySelector(selector);
@@ -388,18 +400,20 @@
       const data=s.data,hint=readHint(data.capsule.id);
       const family=data.families.find(f=>f.id===(hint?.familyId||chosen))||data.families[0];s.family=family;
       const families=data.families||[],body=s.node,canOpen=data.openingEnabled??state?.openingEnabled??true;
-      if(!family){body.innerHTML='<p role="status">This capsule’s contents are unavailable. Your capsule is saved.</p>';return;}
+      if(!family){body.innerHTML='<p role="status">This capsule’s contents are unavailable. Your capsule is saved.</p>'+previewLink();return;}
       const total=family.models.reduce((n,m)=>n+m.weight,0);
-      body.innerHTML='<div class="cl-choice-stage" data-cl-packing></div><div class="cl-choice"><b>'+esc(data.capsule.source==='weekly'?'Weekly capsule':'Welcome capsule')+'</b>'+
-        (families.length>1?'<fieldset class="cl-family-choices"><legend>Choose a family</legend>'+families.map(f=>choiceFamily(f,f.id===family.id,!!hint)).join('')+'</fieldset><p class="cl-choice-note">These are the families available in this capsule. Preview a model below to compare its details.</p>':'<h3>'+esc(family.name)+'</h3>')+
+      body.innerHTML='<div class="cl-choice-stage" data-cl-packing></div><div class="cl-choice"><b>'+esc(data.capsule.source==='weekly'?'Weekly capsule':'Welcome capsule')+'</b>'+previewLink()+
+        (families.length>1?'<fieldset class="cl-family-choices"><legend>Choose a family</legend>'+families.map(f=>choiceFamily(f,f.id===family.id,!!hint)).join('')+'</fieldset><p class="cl-choice-note">This capsule draws only from the families shown here. The preview gallery includes other editions.</p>':'<h3>'+esc(family.name)+'</h3>')+
         '<details open><summary>View contents and odds</summary><p>One model from '+esc(family.name)+' · Frozen contents</p><details><summary>Technical details</summary>'+esc(family.tableVersion)+'</details><ul class="cl-odds">'+family.models.map(m=>'<li><span>'+host.art(m.id)+'<button type="button" data-cl="preview-contents" data-model="'+esc(m.id)+'">'+esc(m.name)+'</button></span><span>'+esc(m.tier)+' · '+percent(m.weight,total)+'</span></li>').join('')+'</ul></details>'+
         '<label class="cl-sound"><input type="checkbox" data-cl-sound '+(soundOpted?'checked':'')+'> Play a quiet opening sound</label><p data-cl-status role="status">'+(hint?'A previous request used this family. You can check its result or retry that same request.':'Opening adds one copy and one family stamp. Duplicates are possible.')+'</p><p data-cl-error role="alert"></p><div class="cl-actions">'+(hint?button('recover','Check result'):'')+button('open',hint?'Retry same opening':'Open capsule',!online()||!canOpen?'disabled':'',true)+'</div>'+(!canOpen?'<p>New openings are temporarily paused. This capsule is saved.</p>':'')+'</div>';
-      capsuleArt(body.querySelector('[data-cl-packing]'),family.id);
+      const sealed=body.querySelector('[data-cl-packing]');
+      capsuleArt(sealed,family.id);
+      window.VoidlineCapsuleStage?.enhance?.(sealed,family.id);
     }
     function previewContents(s,modelId){
       const frozen=s.family?.models.find(model=>model.id===modelId);if(!frozen)return;
       stopAnimation();const model={...host.model(modelId),...frozen,id:modelId};s.sample=modelId;
-      s.node.innerHTML='<section class="cl-sample">'+artStage(model,true)+'<h3>'+esc(model.name)+'</h3><p>'+esc(s.family.name)+' · '+esc(frozen.tier)+'</p><p>'+esc(model.description||'')+'</p><div class="cl-actions">'+(archivedPoster(model)?'<span>Original capsule artwork</span>':button('sample-play','Play model'))+button('sample-back','Back to capsule')+'</div><p data-cl-status role="status">Preview only. Your selected family is unchanged.</p></section>';
+      s.node.innerHTML='<section class="cl-sample">'+artStage(model,true)+'<h3>'+esc(model.name)+'</h3><p>'+esc(s.family.name)+' · '+esc(frozen.tier)+'</p><p>'+esc(model.description||'')+'</p><div class="cl-actions">'+(archivedPoster(model)?'<span>Original capsule artwork</span>':button('sample-play','Play gift animation')+previewLink(modelId))+button('sample-back','Back to capsule')+'</div><p data-cl-status role="status">Preview only. Your selected family is unchanged.</p></section>';
       s.node.querySelector('[data-cl="sample-back"]')?.focus();
     }
     async function playSample(s,b){
@@ -415,6 +429,7 @@
       finally{if(b.isConnected)b.disabled=false;}
     }
     async function capsule(capsuleId,opts={}){
+      window.VoidlineCapsuleStage?.loadCases?.();
       if(!id())return;
       loadSoundPreference();
       const s=shell('Choice Capsule','One collectible from the family you choose.');if(!s)return;
@@ -514,13 +529,15 @@
       try{
         capsuleArt(packing,s.opening.familyId);
         const tierIndex=window.VoidlineCapsuleStage?.prepareReveal?.(wrap,s.opening.familyId,m);
+        run.physical=window.VoidCapsule3D?.mount?.(wrap,s.opening.familyId,m.id,tierIndex,run.abort.signal);
         run.slow=setTimeout(()=>{if(active()){run.delayed=true;finish(s,'Animation loading… Your gift is saved.',true);}},950);
         const loaded=await Promise.race([Promise.resolve(art?.prepare?.(stage,m.id,{detail:true,signal:run.abort.signal})),new Promise(done=>{timer=setTimeout(()=>done(null),7500);})]);
         if(!active())return;clearTimeout(run.slow);clearTimeout(timer);timer=null;
         if(!loaded?.svg){finish(s,'The motion could not load. The saved result is available.');return;}
         if(run.delayed){finish(s,'Animation ready. Select Replay reveal to play it.');return;}
         packing.firstElementChild?.classList.add('is-open');wrap.dataset.clState='revealing';status(s,'Opening…');
-        window.VoidlineCapsuleStage?.intro?.(s.opening.familyId,m.id,tierIndex);
+        run.physical?.open();
+        window.VoidlineCapsuleStage?.intro?.(s.opening.familyId,m.id,tierIndex,run.physical?.secondsPerBeat);
         timer=setTimeout(async()=>{
           if(!active())return;
           try{
@@ -537,7 +554,7 @@
               s.node.querySelector('.cl-result')?.setAttribute('data-from-reveal','');
             }
           }catch{if(active())finish(s,'The motion was interrupted. Your copy is saved.');}
-        },820);
+        },run.physical?.handoff||820);
       }catch{if(active())finish(s,'The motion is unavailable. Your copy is saved.');}
     }
     function onVisibility(){
@@ -592,7 +609,7 @@
       if(k==='choices-back'){stopAnimation();drawChoices(s);return;}
       if(k==='sample-choice'){
         const m=price(priceFamily(s.familyId),b.dataset.model);if(!m)return;
-        s.sample=m.id;s.node.innerHTML='<section class="cl-sample">'+artStage(m,true)+'<h3>'+esc(m.name)+'</h3><p>'+esc(m.tier)+' · '+esc(stampCount(m.cost))+'</p><p data-cl-status role="status"></p><div class="cl-actions">'+button('sample-play','Preview animation')+button('choices-back','Back to models')+'</div></section>';
+        s.sample=m.id;s.node.innerHTML='<section class="cl-sample">'+artStage(m,true)+'<h3>'+esc(m.name)+'</h3><p>'+esc(m.tier)+' · '+esc(stampCount(m.cost))+'</p><p data-cl-status role="status"></p><div class="cl-actions">'+button('sample-play','Play gift animation')+previewLink(m.id)+button('choices-back','Back to models')+'</div></section>';
         return playSample(s,s.node.querySelector('[data-cl="sample-play"]'));
       }
       if(k==='keep'){app.closeDialog?.();return;}
@@ -637,5 +654,5 @@
     window.addEventListener('pagehide',close);
     return {open,reset,close,prime,stampProgress:familyId=>stampProgress(priceFamily(familyId)),soundHTML(){loadSoundPreference();return '<label class="cl-sound"><input type="checkbox" data-cl-sound '+(soundOpted?'checked':'')+'> Gift sounds on this device</label>'+(window.VoidlineCapsuleStage?.ambientSetting?.()||'');},leave(){pageSeq++;close();}};
   }
-  window.VoidCollector=Object.freeze({create});
+  window.VoidCollector=Object.freeze({create,previewLink});
 })();

@@ -95,6 +95,12 @@ export function makeAudio(state){
   // The sound of the package belongs to the family. It never hints at
   // which model is inside. The last notes sound as the prize clears the rim.
   const openings={
+    'afterhours-objects':[[.1,'wood'],[.3,'fold'],[.44,'brass'],[.53,'bell',-8],[.66,'glint',4]],
+    'internet-relics':[[.09,'key'],[.23,'snap'],[.36,'boot',-9],[.53,'boot',-5],[.62,'boot',2]],
+    'afterhours-guild':[[.1,'brass'],[.22,'clip'],[.36,'slide'],[.54,'reed',-7],[.65,'reed',0]],
+    'ego-archive':[[.1,'snap'],[.27,'slide'],[.43,'air'],[.54,'glint',5],[.64,'glint',12]],
+    'chain-signals':[[.09,'catch'],[.19,'brass'],[.29,'brass'],[.52,'bell',-2],[.65,'bell',5]],
+    'classic-cartridges':[[.12,'clip'],[.32,'motor'],[.45,'slide'],[.55,'plop',0],[.67,'glint',7]],
     'chudjak-plush':[
       [.10,'peel'],[.24,'fold'],[.32,'fold',-4],[.44,'felt'],
       [.50,'bloom',-10],[.593,'glint',-3]],
@@ -149,17 +155,22 @@ export function makeAudio(state){
   // constant across rarities so a higher tier never produces a louder cue.
   const transpose=[0,2,4,5,7,9];
   const tonal=new Set(['bloom','glint','bell','reed','boot','plop']);
-  function intro(family,modelId,tierIndex){
+  function intro(family,modelId,tierIndex,physicalBeat){
     if(Object.hasOwn(wrapping,family))return score(wrapping[family]);
     if(!Object.hasOwn(openings,family))return score(fallback);
     // A stable key for each design within the edition. Transpose the
     // whole phrase to keep its intervals intact, never the mechanical cues.
     const shift=modelId&&Number.isInteger(tierIndex)?transpose[tierIndex]:0;
     const notes=openings[family];
-    return score(shift?notes.map(event=>{
+    const phrase=shift?notes.map(event=>{
       const [at,voice,steps]=event;
       return tonal.has(voice)?[at,voice,steps+shift]:event;
-    }):notes);
+    }) : notes;
+    if(!physicalBeat)return score(phrase);
+    // Trigger the release tones once the mechanical pin has cleared.
+    return score(phrase.map(([at,voice,steps])=>[
+      physicalBeat*(at<.45?at*1.36:.665+(at-.45)*1.55),voice,steps
+    ]));
   }
   return {intro,performance};
 }

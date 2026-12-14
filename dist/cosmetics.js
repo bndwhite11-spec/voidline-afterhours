@@ -23,7 +23,7 @@
  const errors='<p class="vc-error" id="vc-error" role="alert"></p>';
  function errorNode(error){const dialog=$('home-dialog'),node=(dialog?.open?dialog.querySelector?.('#vc-error'):null)||$('vc-page-error')||(!pageMode?$('vc-error'):null);if(node)node.textContent=error.message||'This action could not finish. Please retry.';else app.announce(error.message||'Please retry.');}
  function dialog(title,copy,html,layout='detail'){endReveal();return app.showDialog(title,copy,`<div class="vc-panel" data-vc-layout="${layout}">${html}</div>`);}
- function hubTabs(selected=hubSection){return `<nav class="vc-hub-tabs" aria-label="Collection sections">${[['collected','My gifts'],['browse','Discover'],['collector','Earn'],['requests','Requests']].map(([id,label])=>`<button data-vc-action="section" data-section="${id}" ${(selected==='earned'?'collector':selected)===id?'aria-current="page"':''}>${label}${id==='requests'&&pending?`<span class="vc-count">${pending}</span>`:''}</button>`).join('')}</nav>`;}
+ function hubTabs(selected=hubSection){return `<nav class="vc-hub-tabs" aria-label="Collection sections">${[['collected','My gifts'],['browse','Discover'],['collector','Earn'],['requests','Requests']].map(([id,label])=>`<button data-vc-action="section" data-section="${id}" ${(selected==='earned'?'collector':selected)===id?'aria-current="page"':''}>${label}${id==='requests'&&pending?`<span class="vc-count">${pending}</span>`:''}</button>`).join('')}</nav>`+(window.VoidCollector?.previewLink?.()||'');}
  function hubHTML(){if(!hubFrame)return '<div class="vc-destination"><h1>Collection</h1><p role="status">Loading your collection…</p></div>';if(hubFrame.browseDirty){hubFrame.html=(errors+browseMarkup()).replaceAll('id="vc-error"','id="vc-page-error"');hubFrame.browseDirty=false;}const {title,copy,html,layout}=hubFrame;return `<div class="vc-destination vc-panel" data-vc-layout="${layout}"><header class="vc-destination-heading"><div><h1>Collection</h1><p>Decorations, gifts and earned achievements.</p></div><span class="vc-destination-summary">${loaded?`${items.filter(i=>i.type==='badge').length} decorations · ${items.filter(i=>i.type==='gift').length} gifts`:loadTask?'Loading catalog…':'Catalog unavailable'}</span></header>${hubTabs()}<section class="vc-section-heading"><h2>${esc(title)}</h2><p>${esc(copy)}</p></section>${html}</div>`;}
  function hubRegion(id,html){return `<div id="${id}" role="status"><!--vc:${id}-->${html}<!--/vc:${id}--></div>`;}
  function setHubRegion(id,html){const node=$(id);if(node)node.innerHTML=html;if(!hubFrame)return;const start='<!--vc:'+id+'-->',end='<!--/vc:'+id+'-->',a=hubFrame.html.indexOf(start),b=hubFrame.html.indexOf(end);if(a>=0&&b>=a){hubFrame.html=hubFrame.html.slice(0,a+start.length)+html+hubFrame.html.slice(b);}}
@@ -130,7 +130,7 @@
  }
  function motionControls(item){
   if(item.type!=='gift')return '';
-  return (window.VoidCollector?collector().soundHTML():'')+(item.familyId==='pepe-keycap'?`<button type="button" class="vh-secondary" data-vc-action="tap" data-item="${esc(item.id)}">Press once</button>`:'');
+  return (window.VoidCollector?.previewLink?.(item.id)||'')+(window.VoidCollector?collector().soundHTML():'')+(item.familyId==='pepe-keycap'?`<button type="button" class="vh-secondary" data-vc-action="tap" data-item="${esc(item.id)}">Press once</button>`:'');
  }
  function stopCompare(){
   if(compareRun){compareRun.abort();compareRun=null;}

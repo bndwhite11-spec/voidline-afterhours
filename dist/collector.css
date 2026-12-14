@@ -139,3 +139,19 @@ html.vh-reduced-motion .cl-family-posters>span{transition:none!important;transfo
 }
 
 .cl-reveal[hidden]{display:none}
+
+/* The gallery opens separately from the capsule and never starts a draw. */
+.cl-opening-link {
+ display:flex;align-items:center;gap:.75rem;box-sizing:border-box;
+ min-width:0;min-height:44px;padding:.75rem 1rem;margin:0 0 1.15rem;
+ border:1px solid var(--vh-control-line,#58615f);border-radius:10px;
+ background:var(--vh-selected,#283229);color:var(--vh-text,#edf0ee);
+ text-align:start;text-decoration:none;font-size:1rem;font-weight:650;line-height:1.4;
+}
+.cl-opening-link svg {flex:none;color:var(--vh-accent,#cfed98)}
+.cl-opening-link span {flex:1;min-width:0;overflow-wrap:anywhere}
+.cl-opening-link small {display:block;color:var(--vh-muted,#b4bec0);font-size:.875rem;font-weight:400}
+.cl-opening-link:hover {border-color:var(--vh-accent,#cfed98)}
+.cl-opening-link:focus-visible {outline:2px solid var(--vh-accent,#cfed98);outline-offset:2px}
+.cl-choice .cl-opening-link,.cl-opening-model {gap:.5rem;margin:.6rem 0;padding:.5rem .75rem;font-size:.92rem}
+.cl-actions .cl-opening-model {margin:0}

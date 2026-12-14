@@ -1,3 +1,4 @@
+import {standardTokens} from './standard.mjs';
 import {insignia} from './insignia.mjs';
 
 // Order also selects the closing chord. Always take the tier from the
@@ -66,7 +67,7 @@ function field(doc,cls,art){
   return svg;
 }
 export function addFinishes(art,id,tier){
-  const doc=art.ownerDocument,design=insignia.get(id);
+  const doc=art.ownerDocument,design=insignia.get(id)||standardTokens.get(id);
   const draw=treatments[tier]||satin;
   const finish=field(doc,'vc-finish',place('translate(128 128)',draw()));
   const accents=layout.map(([x,y,k],i)=>{

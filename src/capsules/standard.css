@@ -1,0 +1,100 @@
+/* Shallow lids clear the front rim just before the object takes the stage.
+   Timings refer to the same opening clock as the capsule families. */
+.cl-reveal[data-vc-family=afterhours-objects] {--vc-hue:#ffafce}
+.cl-reveal[data-vc-family=internet-relics] {--vc-hue:#9dffd7;--vc-entrance:vc-screen-up}
+.cl-reveal[data-vc-family=ego-archive] {--vc-hue:#d3b7ff;--vc-entrance:vc-book-draw}
+.cl-reveal[data-vc-family=afterhours-guild] {--vc-hue:#cfdeff;--vc-entrance:vc-nod}
+.cl-reveal[data-vc-family=chain-signals] {--vc-hue:#ffd974}
+.cl-reveal[data-vc-family=classic-cartridges] {--vc-hue:#bfffc1;--vc-entrance:vc-slide-out}
+
+/* The two pinions unwind in opposition under the glass bell. */
+.vc-case-cog-west {--vc-motion:vc-gear-a;transform-origin:51px 96px}
+.vc-case-cog-east {--vc-motion:vc-gear-b;transform-origin:164px 98px}
+.vc-case-cog-west,.vc-case-cog-east {--vc-duration:.34s;--vc-delay:.062s}
+.vc-case-rose-wheel {--vc-motion:vc-petal-spin;transform-origin:104px 47px;--vc-delay:.145s;--vc-duration:.333s}
+.vc-case-petal-west,.vc-case-petal-east {
+  --vc-motion:vc-petal-drop;transform-origin:99px 80px;--vc-duration:.237s;--vc-delay:.247s;
+}
+.vc-case-garden-bell {--vc-motion:vc-bell-lift;--vc-duration:.298s;--vc-delay:.15s;transform-origin:103px 12px}
+@keyframes vc-gear-a {to {transform:rotate(135deg)}}
+@keyframes vc-gear-b {to {transform:rotate(-135deg)}}
+@keyframes vc-petal-spin {
+  47% {transform:rotate(66deg) scale(1.15)}
+  82% {transform:translateY(-14px) rotate(152deg) scale(.75);opacity:.9}
+  to {transform:translateY(-24px) rotate(185deg) scale(.38);opacity:0}
+}
+@keyframes vc-petal-drop {to {transform:rotate(-38deg) scaleY(.33)}}
+@keyframes vc-bell-lift {
+  20% {transform:translateY(2px)}
+  61% {transform:translateY(-26px);opacity:.92}
+  to {transform:translateY(-86px);opacity:0}
+}
+
+/* The joystick sweeps, then the CRT scans out to a horizontal line. */
+.vc-case-arc-stick {--vc-motion:vc-stick-play;transform-origin:46px 97px;--vc-delay:.05s;--vc-duration:.385s}
+.vc-case-arc-meter {--vc-motion:vc-eq;transform-origin:104px 76px;--vc-delay:.051s;--vc-duration:.24s}
+.vc-case-arc-line {--vc-motion:vc-crt-scan;--vc-delay:.125s;--vc-duration:.224s}
+.vc-case-arc-monitor {--vc-motion:vc-crt-shut;transform-origin:106px 60px;--vc-delay:.255s;--vc-duration:.218s}
+@keyframes vc-stick-play {
+  31% {transform:rotate(33deg)}
+  60% {transform:rotate(-15deg)}
+  to {transform:rotate(-75deg);opacity:0}
+}
+@keyframes vc-eq {30% {transform:scaleY(.6)}70% {transform:scaleY(1.15)}to {transform:scaleY(.44)}}
+@keyframes vc-crt-scan {from {transform:translateY(-7px)}to {transform:translateY(20px);opacity:0}}
+@keyframes vc-crt-shut {
+  33% {transform:scale(1.02,.85)}
+  68% {transform:scale(.86,.046);opacity:1}
+  to {transform:scale(.06,.02);opacity:0}
+}
+
+/* The atlas unfolds around its spine and releases the crystal. */
+.vc-case-atlas-left,.vc-case-atlas-right {
+  transform-origin:104px 88px;--vc-motion:vc-atlas-fold;--vc-delay:.115s;--vc-duration:.338s;
+}
+.vc-case-atlas-right {--vc-delay:.136s}
+.vc-case-atlas-stone {--vc-motion:vc-atlas-flip;transform-origin:104px 47px;--vc-delay:.066s;--vc-duration:.398s}
+.vc-case-atlas-orbit {--vc-motion:vc-atlas-turn;transform-origin:104px 47px;--vc-delay:.04s;--vc-duration:.424s}
+@keyframes vc-atlas-fold {
+  45% {transform:rotate(-51deg) scaleY(.79)}
+  to {transform:rotate(-72deg) scaleY(.48);opacity:0}
+}
+@keyframes vc-atlas-flip {
+  34% {transform:translateY(-5px) scaleX(.11)}
+  68% {transform:translateY(-12px) scaleX(1.13);opacity:1}
+  to {transform:translateY(-42px) scale(.43);opacity:0}
+}
+@keyframes vc-atlas-turn {to {transform:rotate(212deg) scale(1.45);opacity:0}}
+
+/* The crest wings spread before the visor opens. */
+.vc-case-helm-west,.vc-case-helm-east {
+  --vc-motion:vc-crest-fan;transform-origin:61px 68px;--vc-delay:.1s;--vc-duration:.353s;
+}
+.vc-case-helm-slit {--vc-motion:vc-visor-raise;transform-origin:104px 42px;--vc-delay:.16s;--vc-duration:.189s}
+.vc-case-helm-crest {--vc-motion:vc-helm-lift;--vc-delay:.302s;--vc-duration:.172s}
+@keyframes vc-crest-fan {
+  57% {transform:rotate(-34deg) scaleX(.8)}
+  to {transform:rotate(-55deg) scale(.84,.58);opacity:0}
+}
+@keyframes vc-visor-raise {to {transform:scaleY(-.77)}}
+@keyframes vc-helm-lift {to {transform:translateY(-64px);opacity:0}}
+
+/* The dial turns before the horizontal bolts retract. */
+.vc-case-vault-door {--vc-motion:vc-unseat;--vc-delay:.306s;--vc-duration:.202s;transform-origin:104px 22px}
+.vc-case-vault-wheel {--vc-motion:vc-unlock-dial;--vc-delay:.04s;--vc-duration:.239s;transform-origin:104px 50px}
+.vc-case-vault-west,.vc-case-vault-east {--vc-motion:vc-bolt-out;--vc-delay:.207s;--vc-duration:.185s}
+.vc-case-vault-west {--vc-travel:-42px}
+.vc-case-vault-east {--vc-travel:42px}
+@keyframes vc-bolt-out {to {transform:translateX(var(--vc-travel));opacity:0}}
+@keyframes vc-unlock-dial {18% {transform:rotate(-18deg)}80% {transform:rotate(146deg)}to {transform:rotate(135deg)}}
+@keyframes vc-unseat {50% {transform:translateY(-10px) scaleY(.73)}to {transform:translateY(-26px) scaleY(-.42);opacity:0}}
+
+/* A small gauge trips the brass lock on the instrument sleeve. */
+.cl-reveal[data-vc-family=classic-cartridges] .vc-case-insert {--vc-motion:none}
+.cl-reveal[data-vc-family=classic-cartridges] .vc-case-sleeve {--vc-duration:.31s;--vc-delay:.257s}
+.vc-case-brass-dial {--vc-motion:vc-dial-out;--vc-delay:.191s;--vc-duration:.223s}
+.vc-case-brass-pointer {--vc-motion:vc-indicate;--vc-delay:.042s;--vc-duration:.183s;transform-origin:69px 55px}
+.vc-case-brass-catch {--vc-motion:vc-strap-up;--vc-delay:.133s;--vc-duration:.216s;transform-origin:64px 55px}
+@keyframes vc-indicate {70% {transform:rotate(116deg)}to {transform:rotate(106deg)}}
+@keyframes vc-dial-out {to {transform:translate(-65px,13px);opacity:0}}
+@keyframes vc-strap-up {to {transform:rotate(-102deg);opacity:0}}

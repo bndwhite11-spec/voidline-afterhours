@@ -1,0 +1,25 @@
+/* At 1.55 seconds per beat the seal clears at 1s and the contents reach
+   resting size at 2.08s. Keep the artwork's transform independent of the
+   camera so the original collectible animation can take over unchanged. */
+.cl-reveal[data-vc-three] .cl-art :is(.cl-reveal-box,.vc-case-front-plane){visibility:hidden}
+.cl-reveal[data-vc-three] .cl-art canvas.vc-physical {
+  position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;
+}
+.cl-reveal[data-vc-three] .cl-art::before {
+  background:radial-gradient(ellipse 34% 5.8% at 50% 78%,#02030acc,transparent),
+    radial-gradient(ellipse at 49% 35%,#454e62,#282d38 52%,#15171f 100%);
+}
+.cl-reveal[data-vc-three][data-cl-state=revealing] .cl-art::before {animation:vc-unveil .76s 1.32s both}
+.cl-reveal[data-vc-three][data-cl-state=revealing] .cl-art::after {animation:vc-bloom 1.12s .76s both}
+.cl-reveal[data-vc-three][data-cl-state=revealing] .cl-art .cl-object {
+  animation:var(--vc-entrance) .88s 1.197s both,vc-inside-case .75s 1.197s linear both;
+}
+.cl-reveal[data-vc-three][data-cl-state=revealing] .vc-case-glow {animation:vc-warm-light .76s .888s both;z-index:3}
+.cl-reveal[data-vc-three][data-cl-state=revealing] .vc-finish,
+.cl-reveal[data-vc-three][data-cl-state=revealing] .vc-finish g[class]{animation-delay:1.3s;animation-duration:1.48s}
+.cl-reveal[data-vc-three][data-cl-state=revealing] .vc-release-light {animation-delay:1.42s;animation-duration:1.44s}
+.cl-reveal[data-vc-three][data-cl-state=revealing] :is(.vc-trail,.vc-memento) {animation-delay:calc(1s + var(--vc-wait));animation-duration:1.16s}
+@media(prefers-reduced-motion:reduce) {
+  .cl-reveal[data-vc-three] .cl-art canvas.vc-physical {display:none}
+}
+.cl-choice-stage canvas {display:block;max-width:100%;height:auto;aspect-ratio:1;margin:auto}
