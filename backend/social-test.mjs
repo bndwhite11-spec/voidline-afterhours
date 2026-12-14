@@ -75,6 +75,29 @@ test('cancel and decline preserve ownership and remove requests without creating
 test('blocking removes friendship and cancels requests; blocked and missing usernames have the same response',async()=>{
  const f=await fixture();try{const first=await f.ok('alice','/request',{username:'social_bobby'});await f.ok('bobby',`/requests/${first.request.id}/respond`,{accept:true});await f.ok('bobby','/blocks',{accountId:f.accounts.alice.id,active:true});assert.equal((await f.ok('alice')).friends.length,0);assert.equal((await f.ok('bobby')).friends.length,0);const denied=await f.call('alice','/request',{username:'social_bobby'}),missing=await f.call('alice','/request',{username:'missing_person'});assert.equal(denied.status,missing.status);assert.deepEqual(denied.data,missing.data);assert.equal((await f.ok('bobby')).blocked[0].accountId,f.accounts.alice.id);assert.equal((await f.ok('alice')).blocked.length,0);await f.ok('bobby','/blocks',{accountId:f.accounts.alice.id,active:false});assert.equal((await f.ok('bobby')).friends.length,0);await f.ok('alice','/request',{username:'social_bobby'});assert.equal((await f.ok('bobby')).incoming.length,1);}finally{await f.close();}
 });
+test('only the blocker can clear an existing entry after the other account is suspended or deleted',async()=>{
+ const f=await fixture();try{
+  for(const [name,status] of [['bobby','suspended'],['claire','deleted']]){
+   const accountId=f.accounts[name].id;
+   await f.ok('alice','/blocks',{accountId,active:true});
+   f.sqlite.prepare("UPDATE live_accounts SET account_status=?,username=CASE WHEN ?='deleted' THEN NULL ELSE username END WHERE id=?").run(status,status,accountId);
+   assert.equal((await f.ok('alice')).blocked[0].accountId,accountId);
+   if(status==='suspended')assert.equal((await f.call('claire','/blocks',{accountId,active:false})).status,404);
+   assert.equal((await f.ok('alice','/blocks',{accountId,active:false})).blocked,false);
+   assert.equal((await f.ok('alice')).counts.blocked,0);
+   assert.equal((await f.call('alice','/blocks',{accountId,active:true})).status,404);
+  }
+ }finally{await f.close();}
+});
+test('unblocking still requires an active session when the deletion commits',async()=>{
+ const f=await fixture();try{
+  const accountId=f.accounts.bobby.id;
+  await f.ok('alice','/blocks',{accountId,active:true});
+  f.db.beforeWrite=sql=>{if(sql.startsWith('DELETE FROM social_blocks'))f.sqlite.prepare('UPDATE auth_sessions SET revoked_at=1 WHERE account_id=?').run(f.accounts.alice.id);};
+  assert.equal((await f.call('alice','/blocks',{accountId,active:false})).status,409);
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM social_blocks WHERE blocker_id=? AND blocked_id=?').get(f.accounts.alice.id,accountId).n,1);
+ }finally{await f.close();}
+});
 test('private request preferences apply on the server and persist across reads',async()=>{
  const f=await fixture();try{await f.ok('bobby','/settings',{allowRequests:false});assert.equal((await f.ok('bobby')).settings.allowRequests,false);assert.equal((await f.call('alice','/request',{username:'social_bobby'})).status,404);await f.ok('bobby','/settings',{allowRequests:true});await f.ok('alice','/request',{username:'social_bobby'});assert.equal((await f.ok('bobby')).incoming.length,1);}finally{await f.close();}
 });

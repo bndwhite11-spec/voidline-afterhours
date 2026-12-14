@@ -73,4 +73,33 @@ test('friend profile clicks use the exact account ID without creating or changin
 test('permission-restricted request identities use initials rather than a preset or uploaded avatar',async()=>{
  const rendered=[],id='d'.repeat(64),c=client({avatar:person=>{rendered.push(person);return '<img src="'+person.avatarMedia.url+'">';}});c.answers.set('/api/social?limit=30&offset=0',{...c.blank,incoming:[{id:'request-1',accountId:'hidden',username:'hidden',displayName:'Hidden',avatar:'moon',avatarMedia:{url:'/api/media/'+id},nameStyle:'serif',profileAvailable:false}],counts:{...c.blank.counts,incoming:1}});await c.api.open('incoming');const html=c.nodes.get('social-results').innerHTML;assert.equal(rendered.length,0);assert.doesNotMatch(html,/<img|data-social-action="profile"/);assert.match(html,/>H<\/span>/);assert.match(html,/data-name-style="plain"/);
 });
+test('accepting, declining, cancelling, blocking and removing clear stale lookup actions for that account',async()=>{
+ for(const [view,action] of [['incoming','accept'],['incoming','decline'],['outgoing','cancel'],['friends','block'],['friends','remove']]){
+  const c=client(),person={id:'request-1',accountId:'id-bobby',username:'bobby',relationship:view};
+  const list='/api/social?limit=30&offset=0';
+  c.answers.set(list,{...c.blank,[view]:[person],counts:{...c.blank.counts,[view]:1}});
+  c.answers.set('/api/social/lookup',{person});
+  await c.api.open();await c.form('@bobby');await c.click({action:'tab',view});
+  assert.match(c.nodes.get('dialog').innerHTML,/<div class="vs-match">/);
+  if(action==='block'||action==='remove')await c.click({action:action+'-confirm',account:person.accountId,username:person.username});
+  const html=c.nodes.get('social-results')?.innerHTML||c.nodes.get('dialog').innerHTML;
+  const actionHTML=html.match(new RegExp('<button [^>]+data-social-action="'+action+'"[^>]*>'))[0];
+  const data=Object.fromEntries([...actionHTML.matchAll(/data-(account|request)="([^"]+)"/g)].map(([,key,value])=>[key,value]));
+  c.answers.set(list,c.blank);await c.click({action,...data});
+  assert.equal(c.notices.length,1,action);
+  assert.doesNotMatch(c.nodes.get('dialog').innerHTML,/<div class="vs-match">/,action);
+  assert.match(c.nodes.get('dialog').innerHTML,/value="@bobby"/,action);
+ }
+});
+test('removing the last entry of a requests page returns to the nearest valid page',async()=>{
+ const c=client(),route='/api/social?limit=30&offset=30';
+ c.answers.set(route,{...c.blank,incoming:[{id:'request-31',accountId:'bob',username:'bobby'}],counts:{...c.blank.counts,incoming:31}});
+ await c.api.open('incoming',30);
+ assert.match(c.nodes.get('social-pages').innerHTML,/31–31 of 31/);
+ c.answers.set(route,{...c.blank,counts:{...c.blank.counts,incoming:30}});
+ c.answers.set('/api/social?limit=30&offset=0',{...c.blank,incoming:[{id:'request-1',accountId:'ben',username:'benny'}],counts:{...c.blank.counts,incoming:30}});
+ await c.click({action:'decline',request:'request-31',account:'bob'});
+ assert.match(c.nodes.get('social-results').innerHTML,/@benny/);
+ assert.doesNotMatch(c.nodes.get('social-pages').innerHTML,/31–30/);
+});
 (async()=>{let failures=0;for(const[name,run]of cases){try{await run();console.log('PASS '+name);}catch(error){failures++;console.error('FAIL '+name,error);}}console.log(`${cases.length-failures}/${cases.length} social client checks passed. VM transport and DOM lifecycle, not browser interaction.`);process.exitCode=failures?1:0;})();

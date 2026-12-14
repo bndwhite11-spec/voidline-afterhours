@@ -18,7 +18,7 @@
  function avatarHTML(person){const available=person.profileAvailable!==false,hasMark=['moon','orbit','spark','leaf','ghost'].includes(person.avatar),hasImage=/^\/api\/media\/[a-f0-9]{64}$/.test(person.avatarMedia?.url||'');return available&&(hasMark||hasImage)&&window.VoidProfilesPanel?.avatar?window.VoidProfilesPanel.avatar(person):esc(Array.from(person.displayName||person.username||'?')[0]?.toUpperCase()||'?');}
  function row(person,kind){
   const name=person.username?'@'+person.username:'Deleted account',id=person.accountId;
-  const actions=kind==='incoming'?`<button class="vh-primary" data-social-action="accept" data-request="${esc(person.id)}">Accept</button><button class="vh-secondary" data-social-action="decline" data-request="${esc(person.id)}">Decline</button>`:kind==='outgoing'?`<span class="vs-status">Request sent</span><button class="vh-secondary" data-social-action="cancel" data-request="${esc(person.id)}">Cancel</button>`:kind==='blocked'?`<button class="vh-secondary" data-social-action="unblock" data-account="${esc(id)}">Unblock</button>`:`<button class="vh-primary" data-social-action="message" data-username="${esc(person.username)}">Message</button><button class="vh-secondary" data-social-action="remove-confirm" data-account="${esc(id)}" data-username="${esc(person.username)}">Remove</button>`;
+  const actions=kind==='incoming'?`<button class="vh-primary" data-social-action="accept" data-request="${esc(person.id)}" data-account="${esc(id)}">Accept</button><button class="vh-secondary" data-social-action="decline" data-request="${esc(person.id)}" data-account="${esc(id)}">Decline</button>`:kind==='outgoing'?`<span class="vs-status">Request sent</span><button class="vh-secondary" data-social-action="cancel" data-request="${esc(person.id)}" data-account="${esc(id)}">Cancel</button>`:kind==='blocked'?`<button class="vh-secondary" data-social-action="unblock" data-account="${esc(id)}">Unblock</button>`:`<button class="vh-primary" data-social-action="message" data-username="${esc(person.username)}">Message</button><button class="vh-secondary" data-social-action="remove-confirm" data-account="${esc(id)}" data-username="${esc(person.username)}">Remove</button>`;
   return `<article class="vs-person">${kind!=='blocked'&&person.profileAvailable!==false?`<button class="vs-avatar" data-social-action="profile" data-account="${esc(id)}" aria-label="View ${esc(person.displayName||name)}'s profile">${avatarHTML(person)}</button>`:`<span class="vs-avatar" aria-hidden="true">${esc(Array.from(person.displayName||person.username||'?')[0]?.toUpperCase()||'?')}</span>`}<div class="vs-person-name"><b dir="auto" data-name-style="${kind==='blocked'||person.profileAvailable===false?'plain':identityNameStyle(person.nameStyle)}">${esc(person.displayName||name)}</b><span>${esc(name)}</span></div><div class="vs-person-actions">${actions}${kind!=='blocked'?`<button class="vs-more" data-social-action="block-confirm" data-account="${esc(id)}" data-username="${esc(person.username)}" aria-label="Block ${esc(name)}">Block</button>`:''}</div></article>`;
  }
  function empty(kind){const labels={friends:['Your friends will appear here.','Add someone by their exact Voidline username.'],incoming:['No incoming requests.','People who send you a friend request will appear here.'],outgoing:['No sent requests.','Requests you send will appear here until they are handled.'],blocked:['No blocked accounts.','Blocked accounts cannot send you requests or gifts.']};return `<div class="vs-empty"><b>${labels[kind][0]}</b><p>${labels[kind][1]}</p></div>`;}
@@ -77,7 +77,9 @@
   try{
    const data=await home.request(`/api/social?limit=30&offset=${offset}`);
    if(!valid()||ticket!==panel||!results?.isConnected)return;
-   snapshot=data;const list=data[view]||[];results.setAttribute?.('aria-busy','false');results.innerHTML=list.length?list.map(person=>row(person,view)).join(''):empty(view);
+   snapshot=data;
+   if(offset>0&&offset>=count(view))return open(view,Math.max(0,Math.floor((count(view)-1)/30)*30),restore);
+   const list=data[view]||[];results.setAttribute?.('aria-busy','false');results.innerHTML=list.length?list.map(person=>row(person,view)).join(''):empty(view);
    const tabNode=$('social-tabs');if(tabNode)tabNode.innerHTML=tabs();
    const setting=$('social-allow-requests');if(setting){setting.checked=data.settings?.allowRequests!==false;setting.disabled=false;}
    const pages=$('social-pages');if(pages)pages.innerHTML=count(view)<=30&&!offset?'':`<div class="vs-pages"><span>${count(view)?`${offset+1}–${Math.min(offset+30,count(view))} of ${count(view)}`:'0 results'}</span><button class="vh-secondary" data-social-action="page" data-offset="${Math.max(0,offset-30)}" ${offset===0?'disabled':''}>Previous</button><button class="vh-secondary" data-social-action="page" data-offset="${offset+30}" ${offset+30>=count(view)?'disabled':''}>Next</button></div>`;
@@ -91,7 +93,17 @@
  async function mutate(path,body,button,success){
   const valid=guard(),ticket=panel,dialogTicket=home.state.dialogGeneration,errorNode=$('social-error');if(button)button.disabled=true;
   const samePanel=()=>valid()&&ticket===panel&&dialogTicket===home.state.dialogGeneration&&(!button||button.isConnected);
-  try{const data=await home.request(path,body);if(!samePanel())return;if(success)home.announce(typeof success==='function'?success(data):success);await open(view,offset);return data;}
+  try{
+   const data=await home.request(path,body);
+   if(!valid())return;
+   if(match&&button?.dataset.account===match.accountId){
+    match=null;lookupSequence++;
+    const result=$('social-match');if(result)result.innerHTML='';
+   }
+   if(!samePanel())return;
+   if(success)home.announce(typeof success==='function'?success(data):success);
+   await open(view,offset);return data;
+  }
   catch(reason){if(samePanel())error(reason.message,errorNode);}
   finally{if(button?.isConnected&&valid())button.disabled=false;}
  }

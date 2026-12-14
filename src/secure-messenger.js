@@ -218,11 +218,18 @@ export function create(options={},injected={}) {
         const verified=await verifiedCallDevice(crypto,peer,selected);unchanged(ticket);
         if(!verified)throw fail('VOID_CALL','The selected calling device changed or is no longer verified.');
       }
-      await options.callPermission(peer,identity.device_id);if(!owns())throw fail('VOID_CALL','The calling account changed.');return peer;
+      const access=await options.callPermission(peer,identity.device_id);
+      if(!owns()||state.phase!=='ready')throw fail('VOID_CALL','Reconnect this device before calling.');
+      if(access?.allowed!==true)throw fail('VOID_CALL','Calling is unavailable for this conversation.');
+      return peer;
     }
     callUI=options.onCall?null:callPanel(()=>calls);
     const manager=calls=createSecureCalls({device:identity.device_id,user:identity.user_id,allow:allowCall,
-      send:async(roomId,content,selected)=>{await allowCall(roomId,selected);return enabledClient.sendEvent(roomId,CALL_EVENT,content);},
+      send:async(roomId,content,selected,signal)=>{
+        await allowCall(roomId,selected);
+        if(signal?.aborted)return;
+        return enabledClient.sendEvent(roomId,CALL_EVENT,content);
+      },
       relay:()=>enabledClient.turnServer(),onChange:options.onCall||callUI.update});
     let queue=Promise.resolve();
     subscribe(activeClient,deps.sdk.RoomEvent.Timeline,(event,room,atStart,removed)=>{
@@ -790,7 +797,7 @@ export function create(options={},injected={}) {
   for(const room of ticket.client.getRooms()){const encrypted=await ticket.client.getCrypto().isEncryptionEnabledInRoom(room.roomId);unchanged(ticket);if(encrypted){await ticket.client.getCrypto().forceDiscardSession(room.roomId);unchanged(ticket);}}
   return {deviceId,revoked:true,synchronizationRequired:true};
  }
- return Object.freeze({sendGiftNote,verifyGiftChat,canSendGiftNote:()=>!!options.giftRoute,callsAvailable:()=>!!calls?.supported(),startCall:(room,kind)=>{if(!calls?.supported())throw fail('VOID_CALL','Calling is unavailable on this device.');return calls.start(room,kind);},connect,disconnect,requestWriterHandoff,respondToWriterHandoff,status:()=>({...state}),listRooms,listInvitations,invitation,acceptInvitation,declineInvitation,blockUser,leaveRoom,roomMembers,inviteParticipant,cancelInvitation,removeParticipant,createRoom,timeline,older,sendText,react,edit,deleteMessage,jumpToEvent,getRoomPermissions,getPins,setPinned,sendAttachment,downloadAttachment,saveDraft,getDraft,listDrafts,clearDraft,pendingSends,retryPending,saveNote,saveMessage,savedMessages,listSaved:savedMessages,removeSaved,search,indexHistory,devices,fingerprint,verifyFingerprint,requestVerification,acceptVerification,startVerification,confirmVerification,setupRecovery,restoreRecovery,securityStatus,revokeDevice});
+ return Object.freeze({sendGiftNote,verifyGiftChat,canSendGiftNote:()=>!!options.giftRoute,callsAvailable:()=>state.phase==='ready'&&!!calls?.supported(),startCall:(room,kind)=>{if(state.phase!=='ready'||!calls?.supported())throw fail('VOID_CALL','Calling is unavailable on this device.');return calls.start(room,kind);},connect,disconnect,requestWriterHandoff,respondToWriterHandoff,status:()=>({...state}),listRooms,listInvitations,invitation,acceptInvitation,declineInvitation,blockUser,leaveRoom,roomMembers,inviteParticipant,cancelInvitation,removeParticipant,createRoom,timeline,older,sendText,react,edit,deleteMessage,jumpToEvent,getRoomPermissions,getPins,setPinned,sendAttachment,downloadAttachment,saveDraft,getDraft,listDrafts,clearDraft,pendingSends,retryPending,saveNote,saveMessage,savedMessages,listSaved:savedMessages,removeSaved,search,indexHistory,devices,fingerprint,verifyFingerprint,requestVerification,acceptVerification,startVerification,confirmVerification,setupRecovery,restoreRecovery,securityStatus,revokeDevice});
 }
 const api=Object.freeze({create,createLocalSaved,enrollEncryptedMessaging,getEncryptedEnrollmentStatus,clearEncryptedEnrollment,prepareEncryptedPasswordChange,limits:Object.freeze({maxParticipants:MAX_PARTICIPANTS,maxInvites:MAX_PARTICIPANTS-1})});
 if(typeof window!=='undefined')window.VoidSecureMessenger=api;

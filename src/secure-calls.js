@@ -3,9 +3,17 @@
 export const CALL_EVENT = 'io.voidline.call.v1';
 const RING_MS = 45000, DISCONNECT_MS = 35000;
 const uuid = value => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
-function within(promise,ms,message) {
-  let timer;
-  return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(err(message)),ms);})]).finally(()=>clearTimeout(timer));
+function within(promise,ms,message,signal) {
+  let timer,cancel;
+  const deadline=new Promise((_,reject)=>{
+    cancel=()=>reject(err('Call ended.'));
+    if(signal.aborted)return cancel();
+    signal.addEventListener('abort',cancel,{once:true});
+    timer=setTimeout(()=>reject(err(message)),ms);
+  });
+  return Promise.race([promise,deadline]).finally(()=>{
+    clearTimeout(timer);signal.removeEventListener('abort',cancel);
+  });
 }
 const err = message => Object.assign(new Error(message), {code:'VOID_CALL'});
 const safeSDP = (s,type) => s?.type===type && typeof s.sdp==='string' && s.sdp.length<=50000 && s.sdp.startsWith('v=0');
@@ -51,27 +59,61 @@ export function createSecureCalls({device,user,allow,send,relay,onChange=()=>{},
   function phase(c,value){current(c);c.phase=value;publish(c);}
   function cleanup(c,reason,notify=true) {
     if(active!==c)return;
-    active=null;clearTimeout(c.timeout);clearTimeout(c.disconnected);clearInterval(c.policy);
-    c.pc?.close();for(const t of c.local?.getTracks()||[])t.stop();
+    active=null;c.abort.abort();clearTimeout(c.timeout);clearTimeout(c.disconnected);clearInterval(c.policy);
+    c.pc?.close();
+    for(const t of c.local?.getTracks()||[]){t.removeEventListener?.('ended',c.trackEnded);t.stop();}
     for(const t of c.remote?.getTracks()||[])t.stop();
     c.local=null;c.remote=null;c.phase='ended';if(notify)publish(c,reason);
   }
   function envelope(c,action,extra={}){return {v:1,id:c.id,action,from:device,to:c.otherDevice||null,...extra};}
   const selectedDevice=c=>({deviceId:c.otherDevice||null,identityKey:c.otherKey||null});
-  async function signal(c,action,extra={}){current(c);await send(c.room,envelope(c,action,extra),selectedDevice(c));current(c);}
+  async function signal(c,action,extra={}){
+    current(c);
+    try{
+      const sent=send(c.room,envelope(c,action,extra),selectedDevice(c),c.abort.signal);
+      await within(sent,15000,'The calling service did not respond. Check your connection and try again.',c.abort.signal);
+    }catch(error){
+      current(c);
+      // A lost acknowledgement for an earlier phase must not tear down a live call.
+      if(action==='offer'&&c.otherDevice||action==='ringing'&&c.phase!=='ringing'||
+         c.connected&&['answer','selected'].includes(action))return;
+      throw error;
+    }
+    current(c);
+  }
   function end(reason='Call ended.',remoteReason='hangup'){
     const c=active;if(!c)return;
     const payload=envelope(c,'end',{reason:remoteReason});
     cleanup(c,reason);if(c.sent||c.inbound)Promise.resolve().then(()=>send(c.room,payload,selectedDevice(c))).catch(()=>{});
   }
   function timer(c,delay,message,reason){clearTimeout(c.timeout);c.timeout=setTimeout(()=>{if(active===c)end(message,reason);},delay);}
-  async function eligible(c){const who=await within(allow(c.room,selectedDevice(c)),12000,'Could not verify calling access.');current(c);if(!who||who===user||(c.peer&&who!==c.peer))throw err('The participants in this call changed.');c.peer=who;}
+  async function eligible(c){const who=await within(allow(c.room,selectedDevice(c)),12000,'Could not verify calling access.',c.abort.signal);current(c);if(!who||who===user||(c.peer&&who!==c.peer))throw err('The participants in this call changed.');c.peer=who;}
   async function mediaAndConnection(c) {
     await eligible(c);
-    const config=relayConfiguration(await within(relay(),10000,'The TURN service did not respond.'));current(c);
-    const stream=await media.getUserMedia({audio:true,video:c.kind==='video'});
-    if(active!==c||closed){for(const t of stream.getTracks())t.stop();throw err('Call ended.');}
-    c.local=stream;
+    const config=relayConfiguration(await within(relay(),10000,'The TURN service did not respond.',c.abort.signal));current(c);
+    const video=c.kind==='video',devices=video?'microphone and camera':'microphone';
+    // Browsers can keep a permission prompt open indefinitely. A stream granted
+    // after cancellation still belongs to this call and must be stopped.
+    const capture=async()=>{
+      let stream;
+      try{stream=await media.getUserMedia({audio:true,video});}
+      catch(error){
+        if(error?.name==='NotAllowedError')throw err('Allow access to your '+devices+' in site settings and try again.');
+        if(['NotFoundError','OverconstrainedError'].includes(error?.name))throw err('Connect your '+devices+' and try again.');
+        throw err('Check your '+devices+' and close other apps using the same devices.');
+      }
+      if(active!==c||closed){for(const t of stream.getTracks())t.stop();throw err('Call ended.');}
+      c.local=stream;
+      c.trackEnded=event=>{
+        if(active===c)end((event.target.kind==='video'?'Camera':'Microphone')+' disconnected. Check the device and call again.','failed');
+      };
+      for(const track of stream.getTracks())track.addEventListener?.('ended',c.trackEnded);
+      if(!stream.getAudioTracks().some(t=>t.readyState!=='ended'))throw err('Microphone unavailable. Check the device and call again.');
+      if(video&&!stream.getVideoTracks().some(t=>t.readyState!=='ended'))throw err('Camera unavailable. Check the device and call again.');
+      return stream;
+    };
+    const stream=await within(capture(),45000,'Request timed out. Allow access to your '+devices+' and try again.',c.abort.signal);
+    current(c);
     // Capture permission can stay pending while the selected device is revoked.
     // Revalidate its identity before creating transports with the new stream.
     await eligible(c);const pc=c.pc=new Peer(config);
@@ -105,7 +147,7 @@ export function createSecureCalls({device,user,allow,send,relay,onChange=()=>{},
   }
   async function renewRelay(c){
     await eligible(c);
-    const config=relayConfiguration(await within(relay(),10000,'The TURN service did not respond.'));current(c);c.pc.setConfiguration(config);
+    const config=relayConfiguration(await within(relay(),10000,'The TURN service did not respond.',c.abort.signal));current(c);c.pc.setConfiguration(config);
   }
   async function restartOffer(c){
     if(c.inbound||c.round||!c.otherDevice||c.pc.signalingState!=='stable')return;
@@ -113,8 +155,13 @@ export function createSecureCalls({device,user,allow,send,relay,onChange=()=>{},
     const offer=await description(c,'offer',c.pc,true);
     await signal(c,'ice-offer',{round:c.round,description:offer});
   }
+  async function negotiate(c,operation){
+    const value=await within(operation,12000,'Call setup timed out. Check your connection and try again.',c.abort.signal);
+    current(c);return value;
+  }
   async function description(c,type,pc,restart=false){
-    await pc.setLocalDescription(type==='offer'?await pc.createOffer(restart?{iceRestart:true}:undefined):await pc.createAnswer());await gathered(pc);current(c);
+    const local=await negotiate(c,type==='offer'?pc.createOffer(restart?{iceRestart:true}:undefined):pc.createAnswer());
+    await negotiate(c,pc.setLocalDescription(local));await gathered(pc);current(c);
     const value=pc.localDescription;
     if(!safeSDP(value,type)||!/^a=candidate:.* typ relay(?: |$)/m.test(value.sdp.replaceAll('\r','')))throw err('The TURN relay did not return a usable media candidate.');
     return {type:value.type,sdp:value.sdp};
@@ -123,7 +170,7 @@ export function createSecureCalls({device,user,allow,send,relay,onChange=()=>{},
   function open(room,id,kind,inbound){
     if(!supported())throw err('Calling is unavailable in this browser.');
     if(active)throw err('Finish your current call first.');
-    const c=active={room,id,kind,inbound,phase:inbound?'checking':'preparing'};return c;
+    const c=active={room,id,kind,inbound,abort:new AbortController(),phase:inbound?'checking':'preparing'};return c;
   }
   async function start(room,kind){
     if(!['voice','video'].includes(kind))throw err('Choose a voice or video call.');
@@ -135,16 +182,16 @@ export function createSecureCalls({device,user,allow,send,relay,onChange=()=>{},
       // The answer/transport can arrive before the offer's HTTP acknowledgement.
       // Never overwrite its media timeout (or a connected call) with No answer.
       if(!c.otherDevice&&!c.connected)timer(c,RING_MS,'No answer.','timeout');
-    }catch(error){if(active===c)end(error?.name==='NotAllowedError'?'Microphone or camera permission was denied.':error.code==='VOID_CALL'?error.message:'Call setup failed. Check device verification, hardware and service connectivity.','failed');}
+    }catch(error){if(active===c)end(error?.code==='VOID_CALL'?error.message:'Call setup failed. Check device verification, hardware and service connectivity.','failed');}
   }
   async function answer(){
     const c=active;if(!c?.inbound||c.phase!=='ringing')return;
     phase(c,'answering');clearTimeout(c.timeout);
     try{
-      const pc=await mediaAndConnection(c);await pc.setRemoteDescription(c.offer);current(c);
+      const pc=await mediaAndConnection(c);await negotiate(c,pc.setRemoteDescription(c.offer));
       const desc=await description(c,'answer',pc);await signal(c,'answer',{description:desc});
       if(!c.connected){phase(c,'connecting');timer(c,RING_MS,'The media connection timed out.','failed');}
-    }catch(error){if(active===c)end(error?.name==='NotAllowedError'?'Microphone or camera permission was denied.':error.code==='VOID_CALL'?error.message:'Could not answer this call.','failed');}
+    }catch(error){if(active===c)end(error?.code==='VOID_CALL'?error.message:'Could not answer this call.','failed');}
   }
   function remember(id){
     seen.set(id,now());
@@ -160,7 +207,7 @@ export function createSecureCalls({device,user,allow,send,relay,onChange=()=>{},
       const c=open(room,b.id,b.kind,true);c.peer=sender;c.otherDevice=b.from;c.otherKey=senderKey||null;
       remember(b.id);
       try{
-        await eligible(c);relayConfiguration(await within(relay(),10000,'The TURN service did not respond.'));current(c);
+        await eligible(c);relayConfiguration(await within(relay(),10000,'The TURN service did not respond.',c.abort.signal));current(c);
         if(now()-time>=RING_MS){cleanup(c,'Missed call.');return;}
         c.offer=b.description;phase(c,'ringing');timer(c,RING_MS-(now()-time),'Missed call.','timeout');
         await signal(c,'ringing');
@@ -179,19 +226,19 @@ export function createSecureCalls({device,user,allow,send,relay,onChange=()=>{},
         if(!uuid(b.round))return;
         if(b.action==='ice-offer'&&c.inbound&&!c.round&&c.lastRound!==b.round&&safeSDP(b.description,'offer')){
           c.round=b.round;c.lastRound=b.round;recovering(c);await renewRelay(c);
-          await c.pc.setRemoteDescription(b.description);current(c);
+          await negotiate(c,c.pc.setRemoteDescription(b.description));
           const answer=await description(c,'answer',c.pc);
           await signal(c,'ice-answer',{round:b.round,description:answer});
         }else if(b.action==='ice-answer'&&!c.inbound&&c.round===b.round&&safeSDP(b.description,'answer')){
-          await c.pc.setRemoteDescription(b.description);current(c);
+          await negotiate(c,c.pc.setRemoteDescription(b.description));
         }else return;
         c.round=null;if(c.pc.connectionState==='connected')restored(c);
       }catch{if(active===c)end('The relay connection could not be restored.','failed');}return;
     }
     if(b.action==='answer'&&!c.inbound&&!c.otherDevice&&safeSDP(b.description,'answer')){
       c.otherDevice=b.from;c.otherKey=senderKey||null;
-      try{await eligible(c);await c.pc.setRemoteDescription(b.description);current(c);
-        await send(c.room,envelope(c,'selected',{to:null,selected:b.from}),selectedDevice(c));current(c);
+      try{await eligible(c);await negotiate(c,c.pc.setRemoteDescription(b.description));
+        await signal(c,'selected',{to:null,selected:b.from});
         if(!c.connected){phase(c,'connecting');timer(c,RING_MS,'The media connection timed out.','failed');}
       }catch{if(active===c)end('The call could not connect.','failed');}
     }

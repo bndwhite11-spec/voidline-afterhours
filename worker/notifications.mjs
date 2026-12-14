@@ -27,13 +27,13 @@ export function pushQuietHours(preferences,now){
  return h.start===h.end|| (h.start<h.end?current>=h.start&&current<h.end:current>=h.start||current<h.end);
 }
 async function source(db,event,accountId,now){
- if(event.kind==='test')return event.actor_id===accountId?{path:'#inbox'}:null;
+ if(event.kind==='test')return event.actor_id===accountId&&event.source_id.startsWith(event.subscription_id+':')?{path:'#you'}:null;
  if(event.actor_id===accountId)return null;
  if(await q(db,'SELECT 1 AS blocked FROM social_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)',event.actor_id,accountId,accountId,event.actor_id).first())return null;
  const pref=preferences(await q(db,'SELECT preferences FROM account_organization WHERE account_id=?',accountId).first());if(pushQuietHours(pref,now))return null;
  if(event.kind==='native'){
   const row=await q(db,`SELECT c.id,p.muted FROM native_messages m JOIN native_conversations c ON c.id=m.conversation_id JOIN native_members own ON own.conversation_id=c.id AND own.account_id=? LEFT JOIN native_conversation_preferences p ON p.account_id=own.account_id AND p.conversation_id=c.id WHERE m.id=? AND m.deleted_at IS NULL AND own.joined_at<=? AND own.read_seq<m.seq`,accountId,event.source_id,event.created_at).first();
-  return row&&!row.muted&&pref.dm!==false?{path:'#messages/'+encodeURIComponent(row.id)}:null;
+  return row&&!row.muted&&pref.dm!==false?{path:'#messages/'+encodeURIComponent(row.id)+'/messages/'+encodeURIComponent(event.source_id)}:null;
  }
  if(event.kind==='community'){
   const row=await q(db,`SELECT m.id,m.seq,c.id AS channel_id,c.community_id,COALESCE(r.author_id,t.author_id) AS replied_to,o.muted,EXISTS(SELECT 1 FROM live_message_mentions x WHERE x.message_id=m.id AND x.account_id=?) AS mentioned FROM live_messages m JOIN live_channels c ON c.id=m.channel_id JOIN live_memberships member ON member.community_id=c.community_id AND member.account_id=? LEFT JOIN live_messages r ON r.id=m.reply_to_id LEFT JOIN live_messages t ON t.id=m.thread_root_id LEFT JOIN organization_targets o ON o.account_id=member.account_id AND o.channel_id=c.id LEFT JOIN live_read_states reads ON reads.account_id=member.account_id AND reads.channel_id=c.id WHERE m.id=? AND m.deleted_at IS NULL AND member.joined_at<=? AND COALESCE(reads.seq,0)<m.seq`,accountId,accountId,event.source_id,event.created_at).first();
@@ -53,8 +53,8 @@ export function createNotificationService({fetcher=fetch,now=Date.now}={}){
   await q(db,'DELETE FROM notification_events WHERE processed_at>0 AND created_at<?',time-7*86400000).run();
   const events=(await q(db,'SELECT * FROM notification_events WHERE processed_at=0 ORDER BY seq LIMIT 4').all()).results;
   for(const event of events){
-   const scope=event.kind==='native'?"EXISTS(SELECT 1 FROM native_members m WHERE m.conversation_id=? AND m.account_id=p.account_id AND m.joined_at<=?)":event.kind==='community'?"EXISTS(SELECT 1 FROM live_memberships m WHERE m.community_id=? AND m.account_id=p.account_id AND m.joined_at<=?)":event.kind==='friend'?"EXISTS(SELECT 1 FROM social_requests r WHERE r.id=? AND r.recipient_id=p.account_id AND r.state='pending')":event.kind==='gift'?"EXISTS(SELECT 1 FROM cosmetic_gifts g WHERE g.id=? AND g.recipient_id=p.account_id AND g.state='pending')":"p.account_id=?";
-   const args=event.kind==='native'?[event.conversation_id,event.created_at]:event.kind==='community'?[event.community_id,event.created_at]:event.kind==='test'?[event.actor_id]:[event.source_id];
+   const scope=event.kind==='native'?"EXISTS(SELECT 1 FROM native_members m WHERE m.conversation_id=? AND m.account_id=p.account_id AND m.joined_at<=?)":event.kind==='community'?"EXISTS(SELECT 1 FROM live_memberships m WHERE m.community_id=? AND m.account_id=p.account_id AND m.joined_at<=?)":event.kind==='friend'?"EXISTS(SELECT 1 FROM social_requests r WHERE r.id=? AND r.recipient_id=p.account_id AND r.state='pending')":event.kind==='gift'?"EXISTS(SELECT 1 FROM cosmetic_gifts g WHERE g.id=? AND g.recipient_id=p.account_id AND g.state='pending')":"p.account_id=? AND p.id=?";
+   const args=event.kind==='native'?[event.conversation_id,event.created_at]:event.kind==='community'?[event.community_id,event.created_at]:event.kind==='test'?[event.actor_id,event.source_id.split(':',1)[0]]:[event.source_id];
    await db.batch([
     q(db,`INSERT OR IGNORE INTO push_deliveries(event_seq,subscription_id,state,attempts,next_attempt_at,claimed_at,updated_at) SELECT ?,p.id,'pending',0,0,0,? FROM push_subscriptions p JOIN auth_sessions session ON session.id=p.session_id AND session.account_id=p.account_id JOIN live_accounts a ON a.id=p.account_id WHERE session.revoked_at IS NULL AND session.expires_at>? AND a.account_status='active' AND p.created_at<=? AND ${event.kind==='test'?'1=1':'p.account_id<>?'} AND ${scope}`,event.seq,time,time,event.created_at,...(event.kind==='test'?[]:[event.actor_id]),...args),
     q(db,'UPDATE notification_events SET processed_at=? WHERE seq=?',time,event.seq)
@@ -92,7 +92,21 @@ export function createNotificationService({fetcher=fetch,now=Date.now}={}){
     const record=await q(db,'SELECT id FROM push_subscriptions WHERE endpoint=? AND account_id=?',sub.endpoint,user.id).first();return json({registered:true,id:record.id},201);
    }
    if(path.length===2&&path[0]==='remove'){await q(db,'DELETE FROM push_subscriptions WHERE id=? AND account_id=?',path[1],user.id).run();return json({removed:true});}
-   if(path.length===1&&path[0]==='test'){need(notificationAvailability(env).push,503,'push_unavailable','Push delivery is not configured.');const queued=await q(db,"INSERT INTO notification_events(kind,source_id,actor_id,created_at) SELECT 'test',?,?,? WHERE EXISTS(SELECT 1 FROM auth_sessions WHERE id=? AND account_id=? AND revoked_at IS NULL AND expires_at>?)",crypto.randomUUID(),user.id,time,user.sessionId,user.id,time).run();need(queued.meta?.changes===1,409,'session_changed','Your session changed. Sign in again.');return json({queued:true,deliveryConfirmed:false},202);}
+   if(path.length===1&&path[0]==='test'){
+    need(notificationAvailability(env).push,503,'push_unavailable','Push delivery is not configured.');
+    // A test is addressed to one subscription. Keep the endpoint out of the
+    // event and give repeated intentional tests distinct event IDs.
+    const endpoint=body.endpoint;
+    need(endpoint===undefined||typeof endpoint==='string'&&allowedPushEndpoint(endpoint),400,'invalid_endpoint','Use a supported browser push service.');
+    const queued=await q(db,`INSERT INTO notification_events(kind,source_id,actor_id,created_at)
+     SELECT 'test',p.id||':'||?,p.account_id,? FROM push_subscriptions p
+     JOIN auth_sessions s ON s.id=p.session_id AND s.account_id=p.account_id
+     WHERE p.session_id=? AND p.account_id=? AND s.revoked_at IS NULL AND s.expires_at>?
+     AND ${endpoint===undefined?'(SELECT COUNT(*) FROM push_subscriptions WHERE session_id=p.session_id)=1':'p.endpoint=?'}`,
+     crypto.randomUUID(),time,user.sessionId,user.id,time,...(endpoint===undefined?[]:[endpoint])).run();
+    need(queued.meta?.changes===1,409,'subscription_changed','Enable notifications on this device again before sending a test.');
+    return json({queued:true,deliveryConfirmed:false},202);
+   }
    throw new AuthError(404,'not_found','This notification action is unavailable.');
   }catch(error){return json({error:{code:error instanceof AuthError?error.code:'notifications_unavailable',message:error instanceof AuthError?error.message:'Notification settings could not be updated.'}},error instanceof AuthError?error.status:503);}
  }

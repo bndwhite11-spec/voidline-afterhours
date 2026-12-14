@@ -82,9 +82,14 @@ async function reveal(s){
         capsuleArt(packing,s.opening.familyId);
         const tierIndex=window.VoidlineCapsuleStage?.prepareReveal?.(wrap,s.opening.familyId,m);
         run.physical=window.VoidCapsule3D?.mount?.(wrap,s.opening.familyId,m.id,tierIndex,run.abort.signal);
-        run.slow=setTimeout(()=>{if(active()){run.delayed=true;finish(s,'Animation loading… Your gift is saved.',true);}},950);
+        run.slow=setTimeout(()=>{
+          if(!active())return;
+          if(s.onLoading)return s.onLoading(true);
+          run.delayed=true;finish(s,'Animation loading… Your gift is saved.',true);
+        },950);
         const loaded=await Promise.race([Promise.resolve(art?.prepare?.(stage,m.id,{detail:true,signal:run.abort.signal})),new Promise(done=>{timer=setTimeout(()=>done(null),7500);})]);
         if(!active())return;clearTimeout(run.slow);clearTimeout(timer);timer=null;
+        s.onLoading?.(false);
         if(!loaded?.svg){finish(s,'The motion could not load. The saved result is available.');return;}
         if(run.delayed){finish(s,'Animation ready. Select Replay reveal to play it.');return;}
         packing.firstElementChild?.classList.add('is-open');wrap.dataset.clState='revealing';status(s,'Opening…');
@@ -169,7 +174,8 @@ async function reveal(s){
     frame.setAttribute('aria-busy','true');
     control('Skip','skip');
     $('note').textContent='';
-    const s=screen={node:frame,opening:{familyId:selected.familyId,modelId:selected.id,model:selected}};
+    const s=screen={node:frame,opening:{familyId:selected.familyId,modelId:selected.id,model:selected},
+      onLoading:pending=>{$('note').textContent=pending?'Loading animation…':'';}};
     reveal(s).catch(()=>finish(s,'unavailable'));
   }
   function step(dir,auto=false){

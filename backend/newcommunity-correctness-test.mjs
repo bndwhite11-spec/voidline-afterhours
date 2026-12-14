@@ -100,4 +100,35 @@ test('twenty immutable mentions stay within the D1 parameter budget on send and 
  const message=await f.send('Mentioned cohort',{mentionIds:ids});assert.equal(message.mention_ids.length,20);
  const edited=(await f.ok('owner','/api/live/messages/'+message.id+'/edit',{text:'Revised cohort',mentionIds:ids,acknowledgeStandard:true})).message;assert.equal(edited.mention_ids.length,20);assert(edited.revision>message.revision);
 }finally{f.sqlite.close();}});
+test('member and audit filters distinguish duplicate display names throughout moderation',async()=>{const f=await fixture();try{
+ const base='/api/live/communities/room',members=base+'/members?limit=30&offset=0&query=';
+ const same=await f.ok('owner',members+'Same%20Name');
+ assert.deepEqual(same.members.map(m=>m.username).sort(),['user_bob','user_carol']);
+ const bob=async()=>{const data=await f.ok('mod',members+'%40user_bob');assert.equal(data.total,1);return data.members[0];};
+ assert.equal((await bob()).timeout_until,null);
+ await f.ok('mod',base+'/timeouts/bob',{minutes:10,reason:'Review'});
+ assert((await bob()).timeout_until>Date.now());
+ await f.ok('mod',base+'/timeouts/bob',{remove:true});assert.equal((await bob()).timeout_until,null);
+ await f.ok('owner',base+'/members/bob',{role:'moderator'});assert.equal((await bob()).role,'moderator');
+ assert.equal((await f.call('mod',base+'/timeouts/bob',{minutes:10})).status,403);
+ const audit=base+'/audit?limit=30&offset=0&query=member.role';
+ const events=await f.ok('mod',audit);assert.equal(events.total,1);
+ assert.equal(events.events[0].target_id,'bob');assert.equal(events.events[0].detail.role,'moderator');
+ assert.equal((await f.call('carol',audit)).status,403);
+ assert.equal((await f.call('owner',base+'/leave',{})).status,409);
+}finally{f.sqlite.close();}});
+test('owner invitation limits and revocation survive subsequent membership changes',async()=>{const f=await fixture();try{
+ const base='/api/live/communities/room',route=base+'/invites';
+ assert.equal((await f.call('mod',route)).status,403);
+ const create=async()=> (await f.ok('owner',route,{maxUses:1,expiresInHours:1})).invite;
+ const revoked=await create();await f.ok('owner',route+'/'+revoked.id+'/revoke',{});
+ assert.equal((await f.call('stranger','/api/live/invites/claim',{token:revoked.token})).status,403);
+ const active=await create();
+ const accept=()=>f.ok('stranger','/api/live/invites/claim',{token:active.token});
+ assert.equal((await accept()).membership.role,'member');assert.equal((await accept()).alreadyJoined,true);
+ await f.ok('mod',base+'/members/stranger',{remove:true});
+ assert.equal((await f.call('stranger','/api/live/invites/claim',{token:active.token})).status,403);
+ const {invites}=await f.ok('owner',route);assert.deepEqual(invites.map(i=>i.state).sort(),['exhausted','revoked']);
+ assert.equal(invites.find(i=>i.id===active.id).uses,1);
+}finally{f.sqlite.close();}});
 let failures=0;for(const[name,run]of cases){try{await run();console.log('PASS '+name);}catch(error){failures++;console.error('FAIL '+name,error);}}console.log(`${cases.length-failures}/${cases.length} community correctness checks passed. Actual migrated SQLite, opaque sessions and deterministic races; no browser, production mutation or encryption-service claim.`);process.exitCode=failures?1:0;

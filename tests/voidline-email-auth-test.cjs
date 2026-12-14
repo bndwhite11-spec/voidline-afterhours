@@ -172,6 +172,30 @@ test('signup preserves an invite through email and limits repeat requests',async
  }finally{link.close();}
 });
 
+test('submitting or leaving signup cancels the pending handle check before the link is consumed',async()=>{
+  const registration=deferred(),app=await client({hash:'#signup-email='+token,handlers:{'/api/auth/register':()=>registration.promise}});
+  try{
+    await until(()=>app.form('register'));
+    const queued=new Map(),timeout=app.window.setTimeout.bind(app.window),cancel=app.window.clearTimeout.bind(app.window);
+    app.window.setTimeout=(fn,ms,...args)=>{
+      if(ms!==450)return timeout(fn,ms,...args);
+      const key={};queued.set(key,fn);return key;
+    };
+    app.window.clearTimeout=key=>{if(!queued.delete(key))cancel(key);};
+    app.type('username','maple_reader');assert.equal(queued.size,1);
+    app.window.location.hash='#signup-email='+'b'.repeat(64);
+    await until(()=>app.calls.filter(c=>c.url.endsWith('/inspect')).length>1&&app.form('register'));
+    assert.equal(queued.size,0);
+    app.type('username','another_reader');app.type('displayName','Another Reader');app.type('password',password);app.type('passwordConfirm',password);
+    assert.equal(queued.size,1);app.submit();
+    await until(()=>app.calls.some(c=>c.url==='/api/auth/register'));
+    app.type('username','another_reader_2');
+    for(const run of queued.values())await run();
+    assert.ok(!app.calls.some(c=>c.url.endsWith('/username/check')));
+    assert.equal(queued.size,0);
+  }finally{registration.resolve({status:409,body:{error:{code:'username_taken',message:'Choose another username.'}}});app.close();}
+});
+
 test('password strength remains local and completed signup carries the same email proof', async () => {
   const app=await client({hash:'#signup-email='+token});try{
     await until(()=>app.form('register'));app.type('username','maple_reader');app.type('displayName','Maple Reader');
@@ -236,6 +260,24 @@ test('keeping the current account dismisses the link without consuming it', asyn
     await until(()=>app.document.querySelector('[data-home="signup-keep-account"]'));app.click('signup-keep-account');
     assert.equal(app.state().account.id,'existing-account');assert.equal(app.window.location.hash,'');assert.equal(app.calls.some(c=>c.url.endsWith('/inspect')||c.url==='/api/auth/logout'),false);
   }finally{app.close();}
+});
+
+test('navigation cannot leave a revoked session visible or duplicate sign-out',async()=>{
+  const pending=deferred();
+  const app=await client({signedIn:true,handlers:{'/api/auth/logout':async(_request,server)=>{
+    await pending.promise;server.signedIn=false;return {body:{loggedOut:true}};
+  }}});
+  try{
+    await until(()=>app.state().phase==='ready'&&app.document.querySelector('[data-home="you"]'));
+    app.click('you');await until(()=>app.document.querySelector('[data-home="logout"]'));
+    app.click('logout');await until(()=>app.calls.some(c=>c.url==='/api/auth/logout'));
+    app.click('logout');
+    const generation=app.state().generation;
+    app.click('home');await until(()=>app.state().generation!==generation);
+    pending.resolve();await until(()=>app.form('login'));
+    assert.equal(app.state().account,null);assert.equal(app.state().session,null);
+    assert.equal(app.calls.filter(c=>c.url==='/api/auth/logout').length,1);
+  }finally{pending.resolve();app.close();}
 });
 
 test('pending sign-out cannot be duplicated or offer a misleading stay action', async () => {
@@ -364,6 +406,120 @@ test('refresh resumes a pending sign-in challenge while an expired reference ret
  const expired=await client({savedLogin:{challengeId:token,expiresAt:Date.now()-1}});try{
   assert.ok(expired.form('login'));assert.equal(expired.form('login-email-code'),null);assert.equal(expired.window.sessionStorage.length,0);
  }finally{expired.close();}
+});
+
+test('credential errors give the correct options without revealing whether the account exists',async()=>{
+  const app=await client({handlers:{'/api/auth/login':()=>({status:401,body:{error:{code:'invalid_credentials',message:'The username or password is incorrect.'}}})}});
+  try{
+    for(const [login,guide] of [[email,/verified email or password is incorrect.*reset/i],['night_reader',/username or password is incorrect.*verified email/i]]){
+      if(login!==email)app.click('auth-legacy-login');
+      app.type('username',login);app.type('password',password);app.submit();
+      const error=app.form('login').querySelector('[data-form-error]');
+      await until(()=>error.textContent);
+      assert.match(error.textContent,guide);assert.equal(app.field('username').value,login);
+      assert.equal(app.state().account,null);
+    }
+    assert.deepEqual(app.calls.filter(c=>c.url==='/api/auth/login').map(c=>c.body.username),[email,'night_reader']);
+    app.click('auth-recover');assert.ok(app.form('recover'));assert.ok(app.field('recoveryCode'));
+    app.click('auth-email-recover');assert.ok(app.form('email-request'));
+  }finally{app.close();}
+});
+
+test('forgot password accepts a username, reports a generic result and keeps the code fallback',async()=>{
+  const app=await client({handlers:{'/api/auth/password/reset/request':()=>({status:202,body:{accepted:true}})}});
+  try{
+    app.click('auth-email-recover');const field=app.type('username','night_reader');
+    assert.ok(field.checkValidity());app.submit();app.submit();
+    await until(()=>!app.state().authBusy);
+    assert.deepEqual(app.calls.filter(c=>c.url.endsWith('/reset/request')).map(c=>c.body),[{login:'night_reader'}]);
+    assert.match(app.form('email-request').querySelector('[role="status"]').textContent,/If .*verified.*inbox/i);
+    assert.equal(field.value,'night_reader');
+    app.click('auth-recover');assert.ok(app.field('recoveryCode'));assert.ok(app.form('recover'));
+  }finally{app.close();}
+});
+
+test('signup sign-out preserves the community invite until the new account is ready',async()=>{
+  const hash='#signup-email='+token+'&join='+'b'.repeat(64),app=await client({signedIn:true,hash});
+  try{
+    await until(()=>app.document.querySelector('[data-home="signup-signout-continue"]'));
+    app.click('signup-signout-continue');await until(()=>app.form('register'));
+    assert.equal(app.window.location.hash,hash);
+    app.type('username','new_reader');app.type('displayName','New Reader');app.type('password',password);app.type('passwordConfirm',password);app.submit();
+    await until(()=>app.state().account);
+    assert.equal(app.window.location.hash,'#join='+'b'.repeat(64));
+  }finally{app.close();}
+});
+
+test('a password reset link does not silently switch accounts and works after explicit sign-out',async()=>{
+  const hash='#reset-password='+token,app=await client({signedIn:true,hash,handlers:{
+    '/api/auth/password/reset':(_req,server,session)=>({body:{...session({...server.account,id:'recovered'}),recoveryCode:'c'.repeat(64)}})
+  }});
+  try{
+    await until(()=>app.document.querySelector('[data-home="reset-signout-continue"]'));
+    assert.equal(app.state().account.id,'existing-account');assert.ok(!app.form('email-reset'));
+    assert.ok(!app.calls.some(c=>c.url.endsWith('/logout')||c.url.endsWith('/reset')));
+    app.click('reset-signout-continue');await until(()=>app.form('email-reset'));
+    assert.equal(app.window.location.hash,hash);assert.equal(app.state().account,null);
+    app.type('password',password);app.type('passwordConfirm',password);app.submit();
+    await until(()=>app.state().account?.id==='recovered');
+    assert.equal(app.window.location.hash,'');assert.equal(app.calls.find(c=>c.url.endsWith('/reset')).body.token,token);
+  }finally{app.close();}
+});
+
+test('staying signed in dismisses the password reset link and unblocks navigation',async()=>{
+  const app=await client({signedIn:true,hash:'#reset-password='+token});
+  try{
+    await until(()=>app.document.querySelector('[data-home="reset-keep-account"]'));
+    app.click('reset-keep-account');assert.equal(app.window.location.hash,'');
+    assert.equal(app.state().account.id,'existing-account');assert.ok(!app.calls.some(c=>c.url.endsWith('/logout')));
+  }finally{app.close();}
+});
+
+test('reset links opened in a guest tab can be replaced when the server reports expiry',async()=>{
+  const app=await client({handlers:{'/api/auth/password/reset':()=>({status:401,body:{error:{code:'invalid_reset',message:'This link expired.'}}})}});
+  try{
+    app.window.location.hash='#reset-password='+token;
+    await until(()=>app.form('email-reset'));app.type('password',password);app.type('passwordConfirm',password);app.submit();
+    await until(()=>!app.state().authBusy);assert.match(app.form().textContent,/expired/);
+    app.click('auth-request-reset');assert.ok(app.form('email-request'));assert.equal(app.window.location.hash,'');
+  }finally{app.close();}
+});
+
+test('invalid reset links give a recovery action without collecting a password',async()=>{
+  const app=await client({hash:'#reset-password=bad'});
+  try{
+    assert.ok(!app.field('password'));assert.match(app.document.body.textContent,/invalid password reset link/i);
+    app.click('auth-request-reset');assert.ok(app.form('email-request'));assert.equal(app.window.location.hash,'');
+    assert.ok(!app.calls.some(c=>c.url.endsWith('/reset')));
+  }finally{app.close();}
+});
+
+test('failed sign-out can be retried without losing the password reset destination',async()=>{
+  let attempts=0;
+  const app=await client({signedIn:true,hash:'#reset-password='+token,handlers:{
+    '/api/auth/logout':(_req,server)=>{
+      if(++attempts===1)return {status:503,body:{error:{code:'busy',message:'Try later.'}}};
+      server.signedIn=false;return {body:{loggedOut:true}};
+    }
+  }});
+  try{
+    await until(()=>app.document.querySelector('[data-home="reset-signout-continue"]'));
+    app.click('reset-signout-continue');
+    await until(()=>app.document.querySelector('[data-home="reset-signout-continue"]')?.textContent==='Retry sign out');
+    assert.ok(app.state().account);app.click('reset-signout-continue');
+    await until(()=>app.form('email-reset'));assert.equal(app.state().account,null);assert.equal(attempts,2);
+    app.click('auth-cancel-reset');assert.ok(app.form('login'));assert.equal(app.window.location.hash,'');
+  }finally{app.close();}
+});
+
+test('Google callback failures are visible once and preserve the intended route',async()=>{
+  for(const [code,explanation] of [['cancelled',/Google.*cancel/i],['expired',/Google.*expired/i],['provider_unavailable',/Google.*unavailable/i],['invalid_response',/Google.*try again/i]]){
+    const app=await client({hash:'?auth_error='+code+'&lang=en#join='+token});
+    try{
+      assert.match(app.form('login').textContent,explanation);assert.equal(app.window.location.search,'?lang=en');
+      assert.equal(app.window.location.hash,'#join='+token);assert.equal(app.state().account,null);
+    }finally{app.close();}
+  }
 });
 
 (async()=>{let failures=0;for(const [name,run]of tests){try{await run();console.log('PASS '+name);}catch(error){failures++;console.error('FAIL '+name);console.error(error.stack||error);}}console.log(`${tests.length-failures}/${tests.length} email onboarding DOM checks passed. Mail delivery is controlled HTTP; no provider delivery is claimed.`);process.exitCode=failures?1:0;})();

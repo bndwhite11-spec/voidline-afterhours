@@ -206,6 +206,26 @@ cases.push(['slow artwork exposes the receipt and keeps late presentation delibe
 cases.push(['unavailable detail retains the named collectible, its receipt and actions',async()=>{
  const f=fixture();try{await f.choose();await f.click('[data-cl="open"]');await wait(()=>f.has('[data-cl-state="result"]'));assert.match(f.text(),/motion could not load/);assert.match(f.text(),/Desk Green/);assert(f.has('[data-cl="view-copy"]'));const img=f.has('.cl-result img');img.dispatchEvent(new f.w.Event('error'));assert(!f.has('.cl-result .cl-art-missing').hidden);assert.match(f.has('.cl-result .cl-art-missing').textContent,/Desk Green/);}finally{f.end();}
 }]);
+cases.push(['an opening interrupted while going offline can be checked in place without sending it again',async()=>{
+ const f=fixture({reduced:true});try{
+  await f.choose();f.flags.delayed=held();f.flags.lost=true;
+  await f.click('[data-cl="open"]');f.flags.online=false;f.flags.delayed.done();
+  await wait(()=>f.text().includes('Reconnect'));assert(f.has('[data-cl="recover"]'));
+  const sent=f.requests.length;await f.click('[data-cl="recover"]');assert.equal(f.requests.length,sent);
+  f.flags.online=true;f.w.dispatchEvent(new f.w.Event('online'));await delay(0);assert.equal(f.requests.length,sent);
+  await f.click('[data-cl="recover"]');await wait(()=>f.has('[data-cl-state="result"]'));
+  assert.equal(f.opens().length,1);assert.equal(f.has('[data-cl-state="result"]').dataset.instance,f.receipt().instanceId);
+ }finally{f.end();}
+}]);
+cases.push(['switching family offline allows manual opening after reconnect and marking seen explains offline status',async()=>{
+ const f=fixture({reduced:true});try{
+  await f.panel();f.flags.online=false;await f.click('[data-family="frog"]');assert(f.has('[data-cl="open"]').disabled);
+  f.flags.online=true;f.w.dispatchEvent(new f.w.Event('online'));await delay(0);assert.equal(f.opens().length,0);
+  assert(!f.has('[data-cl="open"]').disabled);await f.click('[data-cl="open"]');assert.equal(f.opens()[0].body.familyId,'frog');
+  f.flags.online=false;await f.click('[data-cl="ack"]');assert.match(f.text(),/Reconnect/);assert(!f.requests.some(r=>r.path.endsWith('/ack')));
+  f.flags.online=true;await f.click('[data-cl="ack"]');assert(!f.has('[data-cl="ack"]'));assert.equal(f.opens().length,1);
+ }finally{f.end();}
+}]);
 cases.push(['known-offline submission never enqueues an opening or a surprise reconnect request',async()=>{
  const f=fixture();try{await f.choose();f.flags.online=false;await f.click('[data-cl="open"]');assert.equal(f.opens().length,0);assert.match(f.text(),/Connect before opening/);f.flags.online=true;f.w.dispatchEvent(new f.w.Event('online'));await delay(0);assert.equal(f.opens().length,0);}finally{f.end();}
 }]);

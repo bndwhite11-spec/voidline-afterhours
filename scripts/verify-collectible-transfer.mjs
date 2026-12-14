@@ -46,9 +46,16 @@ export async function verifyCollectibleTransfer({action,click,element,until,$,ev
   seeStage('recipient-review');
   await recover();await click('[data-cl="gift"]');
   const form=await element('[data-vc-form="transfer"]');
-  assert.equal(form.dataset.instance,copy);fill(form,{username:recipient.username});submit(form);
+  assert.equal(form.dataset.instance,copy);assert.equal(form.dataset.item,opening.modelId);
+  assert.ok(form.textContent.includes(opening.model.name),'Review shows the actual model after sign-in');
+  fill(form,{username:recipient.username});submit(form);
   const confirm=await element('[data-vc-form="confirm-send"]');
   assert.equal(confirm.dataset.instance,copy);assert.equal(confirm.elements.namedItem('username').value,recipient.username);
+  assert.equal((await copyRow()).pending_transfer_id,null);
+  seeStage('presentation-review');
+  assert.equal(confirm.querySelector('[data-vc-review]').hidden,true);
+  await click('[data-vc-action="review-presentation"]');
+  assert.equal(confirm.querySelector('[data-vc-review]').hidden,false);
   assert.equal((await copyRow()).pending_transfer_id,null);
   seeStage('sender-confirm');submit(confirm);
   await element('[data-vc-action="transfers"][data-box="sent"]');

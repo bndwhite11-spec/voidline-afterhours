@@ -720,10 +720,12 @@
  async function reviewOwnedTransfer(id,person){
   const valid=guard(),ticket=state().dialogGeneration;
   if(window.navigator?.onLine===false)return errorNode(Error('Reconnect to review this copy.'));
-  const result=await app.request('/api/cosmetics/instances/'+encodeURIComponent(id));
+  // Earn can open a receipt before this account has visited the catalog.
+  const [result]=await Promise.all([app.request('/api/cosmetics/instances/'+encodeURIComponent(id)),items.length?null:refresh()]);
   if(!valid()||ticket!==state().dialogGeneration)return;
   if(result?.instance?.id!==id)throw Error('This copy is unavailable.');
   if(result.instance.pending_transfer_id)throw Error('This copy already has a pending transfer.');
+  if(!fixed(result.instance.catalog_id))throw Error('The gift details could not load. Reopen your collection and try again.');
   rememberInstance(result.instance);return transferForm(id,person);
  }
  async function transferReceipt(id){

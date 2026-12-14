@@ -3,6 +3,8 @@
  *
  * node scripts/verify-web-workspace.mjs --candidate dist/server/index.js
  * node scripts/verify-web-workspace.mjs --legacy-email-code
+ * node scripts/verify-web-workspace.mjs --messaging --pairs 2
+ * node scripts/verify-web-workspace.mjs --collector-edition --collectible-transfer --lost-opening-response
  * node scripts/verify-web-workspace.mjs --baseline before.mjs --candidate after.mjs --pairs 3 --output results.json
  */
 import assert from 'node:assert/strict';
@@ -23,7 +25,7 @@ const {Miniflare} = await import(pathToFileURL(wrangler.resolve('miniflare')));
 const origin = 'https://quality.voidline.example';
 const args = parseArgs({options: {
   baseline:{type:'string'}, candidate:{type:'string',default:resolve(root,'dist/server/index.js')},
-  pairs:{type:'string',default:'1'}, output:{type:'string'}, collectibles:{type:'boolean'},
+  pairs:{type:'string',default:'1'}, output:{type:'string'}, collectibles:{type:'boolean'}, messaging:{type:'boolean'},
   'legacy-email-code':{type:'boolean'}, 'collectible-transfer':{type:'boolean'},'collector-edition':{type:'boolean'}, expanded:{type:'boolean'}, 'lost-opening-response':{type:'boolean'}, 'reduced-motion':{type:'boolean'}, 'missing-art':{type:'boolean'},
 }}).values;
 const pairCount=Number(args.pairs);
@@ -53,7 +55,7 @@ async function run(script,variant) {
   let guestRequests, guestRequestStarts, guestByKind, signOutDefault;
   const started={document:0,script:0,style:0,api:0,other:0};
   const browserFailures=[], deliberateLogoutSessions=new Set();
-  let staleReadsDenied=0;
+  let staleReadsDenied=0,revokedConversationReads=0;
   function markSessionLogout(){
     const current=jar.getCookieStringSync(origin+'/');
     if(current)deliberateLogoutSessions.add(current);
@@ -86,7 +88,15 @@ async function run(script,variant) {
     seen.push({path:destination.pathname, method, status:response.status, stage, errorCode});
     const revokedRead=deliberateLogoutSessions.has(cookies) && method==='GET' && path==='/api/cosmetics/inventory' &&
       response.status===409 && errorCode==='account_changed';
+    // An in-flight list snapshot may lose its session when this fixture
+    // deliberately signs out. No other reader, error or mutation is exempt.
     if(revokedRead)staleReadsDenied++;
+    else if(deliberateLogoutSessions.has(cookies)&&method==='GET'&&path==='/api/messages/conversations'&&
+      response.status===403&&errorCode==='account_changed'){
+      const denied=JSON.parse(new TextDecoder().decode(body));
+      assert.deepEqual(Object.keys(denied),['error'],'A revoked conversation read must return only an error');
+      revokedConversationReads++;
+    }
     else if(response.status>=400 && !(destination.pathname==='/api/auth/session' && response.status===401))
       browserFailures.push(response.status);
     if(args['lost-opening-response'] && !lostOpeningResponse && /\/api\/capsules\/[^/]+\/open$/.test(path) && method==='POST' && response.ok){
@@ -310,12 +320,18 @@ async function run(script,variant) {
       transferResult=await verifyCollectibleTransfer({action,click,element,until,$,event,fill,json,one,state,
         registerForm,loginWithPassword,sender:{id,username,password,login:loginIdentifier},beforeLogout:markSessionLogout,seeStage:name=>{stage='transfer:'+name;},requests:()=>seen.slice()});
     }
-    assert.equal((await one('SELECT COUNT(*) AS n FROM live_accounts')).n,args['collectible-transfer']?2:1);
+    let messaging;
+    if(args.messaging){
+      const {verifyMessaging}=await import('./verify-messaging-flow.mjs');
+      messaging=await verifyMessaging({action,click,element,until,$,event,fill,one,state,registerForm,loginWithPassword,exchange,
+        owner:{id,username,password,login:loginIdentifier},beforeLogout:markSessionLogout,seeStage:name=>{stage='messaging:'+name;}});
+    }
+    assert.equal((await one('SELECT COUNT(*) AS n FROM live_accounts')).n,1+Number(!!args['collectible-transfer'])+Number(!!args.messaging));
     assert.equal((await one('SELECT COUNT(*) AS n FROM live_messages WHERE author_id=?',id)).n,1);
     assert.equal(outbound,0,'All transport must stay inside the fixture');
     assert.equal(clientErrors.length,0,'Uncaught document runtime errors');
     assert.equal(browserFailures.length,0,'Unexpected HTTP errors');
-    return {timings,guestRequests,guestRequestStarts,guestByKind,signOutDefault,...(args['legacy-email-code']?{legacyEmailVerified:true}:{}),...(collectionResult?{collectionResult,lostOpeningResponse,expandedRelease:!!args.expanded}:{}),...(transferResult?{transferResult:{...transferResult,staleInventoryReadsDeniedDuringDeliberateLogout:staleReadsDenied}}:{})};
+    return {timings,guestRequests,guestRequestStarts,guestByKind,signOutDefault,messaging,revokedConversationReads,...(args['legacy-email-code']?{legacyEmailVerified:true}:{}),...(collectionResult?{collectionResult,lostOpeningResponse,expandedRelease:!!args.expanded}:{}),...(transferResult?{transferResult:{...transferResult,staleInventoryReadsDeniedDuringDeliberateLogout:staleReadsDenied}}:{})};
   } catch (error) {
     // Exception and API text may contain account input. Only report the
     // scenario boundary, safe assertion label and error category.
@@ -326,6 +342,11 @@ async function run(script,variant) {
     if(args['legacy-email-code']){
       const checks=seen.filter(row=>row.path.startsWith('/api/auth/')).slice(-7);
       console.error('Legacy verification boundary',stage,checks.map(row=>[row.method,row.path,row.status,row.errorCode]));
+    }
+    if(args.messaging){
+      const status=rows=>rows.map(r=>[r.method,r.path.replace(/[0-9a-f-]{32,}/g,'…'),r.status,r.errorCode,r.stage]);
+      console.error('Messaging boundary',stage,error.name,{outbound,clientErrors,browserFailures,
+        recent:status(seen.slice(-6)),failures:status(seen.filter(r=>r.status>=400))});
     }
     const safe=error.code==='ERR_ASSERTION'?'state assertion':error.message==='UI condition timed out'?'UI timeout':'transport or runtime error';
     throw Error('Workspace check failed in '+stage+' ('+safe+').');

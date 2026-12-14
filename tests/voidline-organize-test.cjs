@@ -77,4 +77,58 @@ test('a superseded account preference read cannot trigger the next account conve
 test('same-count activity revisions emit liveness events without repainting counts or editing surfaces',async()=>{const a=client();let countWrites=0,chrome=0;const counter={hidden:false,set textContent(value){countWrites++;}};a.context.document.querySelectorAll=()=>[counter];a.home.refreshChrome=()=>chrome++;a.home.showDialog('Profile','','<textarea id="profile-editor">Untouched</textarea>');const original=a.nodes.get('dialog').innerHTML,counts={nativeUnread:1,communityUnread:0,unreadTotal:1,friendRequests:0,giftRequests:0};a.replies.set('/api/organize/activity',{counts,revision:'revision-a'});await a.api.refreshActivity();a.replies.set('/api/organize/activity?revision=revision-a',{counts,revision:'revision-b'});await a.api.refreshActivity();a.replies.set('/api/organize/activity?revision=revision-b',{counts,revision:'revision-b'});await a.api.refreshActivity();assert.equal(a.emitted.length,2);assert.equal(a.emitted[1].type,'voidline:activity');assert.equal(a.emitted[1].detail.revision,'revision-b');assert.equal(a.emitted[1].detail.accountId,'account-a');assert.equal(chrome,1);assert.equal(countWrites,1);assert.equal(a.nodes.get('dialog').innerHTML,original);assert.ok(a.calls.every(call=>call.body===undefined));});
 test('encrypted indexed search calls only the local adapter and states partial coverage',async()=>{const a=client();let params;a.home.secure={async search(room,options){assert.equal(room,'!room:example');params=options;return{messages:[{id:'$indexed',sender:'@friend:matrix',text:'<script>private result</script>',time:1}],total:1,index:{complete:false},scope:'Partial encrypted local index; earlier history may be absent.'};}};a.seam.search();await a.seam.runSearch({scope:'encrypted',q:'private',has:'links'});assert.equal(params.q,'private');assert.equal(params.has,'link');assert.equal(a.calls.length,0);const html=a.nodes.get('vo-results').innerHTML;assert.match(html,/Partial encrypted local index/);assert.match(html,/&lt;script&gt;<mark>private<\/mark>/);assert.match(html,/data-event="\$indexed"/);assert.doesNotMatch(html,/<script>/);});
 test('explicit local indexing shows real progress without sending plaintext to application APIs',async()=>{const a=client();let indexed=false;a.home.secure={async indexHistory(room,options){assert.equal(room,'!room:example');options.onProgress({indexed:25,missingKeys:2,complete:false});indexed=true;return{indexed:25,missingKeys:2,complete:false};},async search(){return{messages:[],total:0,index:{complete:false},scope:'Partial encrypted local index.'};}};a.seam.search();const button={dataset:{vo:'encrypted-index'},isConnected:true,disabled:false};await a.seam.action(button);assert.equal(indexed,true);assert.match(a.nodes.get('vo-index-status').textContent,/25 events indexed/);assert.match(a.nodes.get('vo-index-status').textContent,/partial/);assert.equal(a.calls.length,0);assert.equal(button.disabled,false);});
+test('server settings prevent unsupported owner leave and self reports, and distinguish same-name members',async()=>{
+ const a=client();await a.seam.communityTools();
+ assert.doesNotMatch(a.nodes.get('vo-results').innerHTML,/data-home="leave"/);
+ assert.match(a.nodes.get('vo-results').innerHTML,/transfer ownership/i);
+ const members=[{id:'account-a',username:'night',display_name:'Night',role:'owner'},{id:'bob',username:'bob',display_name:'Same',role:'member'},{id:'carol',username:'carol',display_name:'Same',role:'moderator'},{id:'inactive',username:'other',display_name:'Away',role:'member',mentionable:0}];
+ a.replies.set('/api/live/communities/community/members?limit=30&offset=0',{members,total:4,page:{limit:30}});
+ await a.seam.communityTools('members');const rows=a.nodes.get('vo-results').innerHTML;
+ assert.doesNotMatch(rows,/data-vo="transfer-confirm"[^>]+data-account="inactive"/);
+ assert.match(rows,/@bob/);assert.match(rows,/@carol/);assert.doesNotMatch(rows,/data-vo="report-account" data-account="account-a"/);
+ assert.match(rows,/data-vo="transfer-confirm"[^>]+data-name="Same \(@bob\)"/);
+ a.state.communities[0].role='moderator';await a.seam.communityTools('members');const moderatorRows=a.nodes.get('vo-results').innerHTML;
+ assert.doesNotMatch(moderatorRows,/data-vo="transfer-confirm"|data-vo="member-role"|data-vo="timeout-form"[^>]+data-account="carol"/);
+ assert.match(moderatorRows,/data-vo="timeout-form"[^>]+data-account="bob"/);
+ a.state.communities[0].role='member';await a.seam.communityTools('members');
+ assert.doesNotMatch(a.nodes.get('vo-results').innerHTML,/data-vo="timeout-form"|data-vo="member-remove-confirm"/);
+ await a.seam.communityTools();assert.match(a.nodes.get('vo-results').innerHTML,/data-home="leave"/);
+});
+test('timeout controls only offer to end a current restriction and submit the selected duration',async()=>{
+ const a=client(),base='/api/live/communities/community',list=base+'/members?limit=30&offset=0';
+ const member={id:'bob',username:'bob',display_name:'Bob',role:'member'};
+ a.replies.set(list,{members:[member],total:1,page:{limit:30}});
+ const open=async()=>{
+  await a.seam.communityTools('members');
+  const attrs=a.nodes.get('vo-results').innerHTML.match(/<button [^>]*data-vo="timeout-form"[^>]*>/)[0];
+  const dataset=Object.fromEntries([...attrs.matchAll(/data-(\w+)="([^"]*)"/g)].map(([,key,value])=>[key,value]));
+  await a.seam.action({dataset});return a.nodes.get('dialog').innerHTML;
+ };
+ const unset=await open();
+ assert.doesNotMatch(unset,/option value="0"/);assert.match(unset,/option value="10"/);
+ a.replies.set(base+'/timeouts/bob',{updated:true});a.replies.set('/api/live/communities',{communities:a.state.communities});
+ await a.seam.submit(a.form('timeout',{minutes:'10',reason:'spam'},{account:'bob',community:'community'}));
+ assert.equal(a.calls.find(item=>item.route===base+'/timeouts/bob').body.minutes,10);
+ member.timeout_until=Date.now()+600000;assert.match(await open(),/option value="0"/);
+});
+test('member and moderation searches use server filters, keep the selected page on role changes and expose audit targets',async()=>{
+ const a=client(),base='/api/live/communities/community';
+ for(const page of [0,30])a.replies.set(base+'/members?limit=30&offset='+page+'&query=%40bob',{members:[{id:'bob',username:'bob',display_name:'Bob',role:'member'}],total:31,page:{limit:30,hasMore:!page}});
+ await a.seam.submit(a.form('community-search',{query:'@bob'},{tab:'members'}));
+ assert.match(a.nodes.get('vo-results').innerHTML,/data-vo="members-page"[^>]+data-query="@bob"/);
+ await a.seam.action({dataset:{vo:'members-page',offset:'30',query:'@bob'}});
+ assert.match(a.nodes.get('vo-results').innerHTML,/31–31 of 31/);
+ a.replies.set(base+'/members/bob',{updated:true});
+ await a.seam.action({dataset:{vo:'member-role',community:'community',account:'bob',role:'moderator',offset:'30',query:'@bob'}});
+ assert.equal(a.calls.at(-1).route,base+'/members?limit=30&offset=30&query=%40bob');
+ a.replies.set(base+'/audit?limit=30&offset=0&query=member.role',{events:[{action:'community.member.role',target_type:'account',target_id:'bob',actor_id:'night',detail:{role:'moderator'}}],total:1,page:{limit:30}});
+ await a.seam.submit(a.form('community-search',{query:'member.role'},{tab:'audit'}));
+ assert.match(a.nodes.get('vo-results').innerHTML,/account bob/);assert.match(a.nodes.get('vo-results').innerHTML,/moderator/);
+});
+test('only active server invitations offer revocation',async()=>{
+ const a=client();
+ a.replies.set('/api/live/communities/community/invites',{invites:['active','expired','revoked','exhausted'].map(state=>({id:state,state,uses:0,max_uses:1,expires_at:Date.now()}))});
+ await a.seam.communityTools('invites');const html=a.nodes.get('vo-results').innerHTML;
+ assert.match(html,/data-invite="active"/);assert.equal(html.match(/data-vo="revoke"/g)?.length,1);
+});
 (async()=>{let fail=0;for(const[name,run]of tests){try{await run();console.log('PASS '+name);}catch(error){fail++;console.error('FAIL '+name,error.stack);}}console.log(`${tests.length-fail}/${tests.length} organization client checks passed. Controlled DOM/transport, no browser or live encryption claim.`);process.exitCode=fail?1:0;})();

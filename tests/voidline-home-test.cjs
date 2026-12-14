@@ -255,6 +255,93 @@ function nativeFixture(app,{messages=[],unreadCount=0,readSeq=0}={}){
 const nativeMessage=(id='message-1',seq=1,text='Real standard message')=>({id,seq,conversation_id:nativeId,author_id:'account-b',author_name:'Friend',author_username:'friend_b',author_avatar:'moon',text,created_at:1700000000000,reactions:[]});
 async function openConsentedNative(app,options={}){nativeFixture(app,options);await app.api.openNativeConversation(nativeId);await app.api.submit(app.form('native-consent',{acknowledge:'on'},{target:'dm:'+nativeId}));}
 
+async function openTestServer(app){
+ app.api.state.communities=[{id:'room',name:'Room'}];
+ app.server.replies.set('/api/live/communities/room/channels',app.response({channels:[{id:'one',name:'one'}]}));
+ await app.api.openCommunity('room');
+}
+function channelSnapshot(...messages){
+ return {messages,securityMode:'standard',permissions:{canSend:true},changeCursor:7,page:{after:messages.at(-1)?.seq||0,hasMore:false}};
+}
+function channelChanges(app){
+ app.server.replies.set('/api/live/channels/one/messages?after=2&limit=100',app.response(channelSnapshot(nativeMessage('current',3))));
+ app.server.replies.set('/api/live/channels/one/changes?after=7&limit=100',app.response({messages:[],cursor:7,hasMore:false}));
+}
+test('a completed DM does not move a channel cursor past new messages when switching with a draft',async()=>{
+ const app=client();await app.start();await openConsentedNative(app,{messages:[nativeMessage('old-dm',97)]});
+ app.nodes.get('home-native-input').value='Draft for a friend';
+ await openTestServer(app);
+ app.server.replies.set('/api/live/channels/one/messages?limit=50',app.response(channelSnapshot(nativeMessage('previous',2))));
+ await app.api.openChannel('one');
+ channelChanges(app);await app.api.refreshNativeMessages();
+ assert.deepEqual(Array.from(app.api.state.messages,m=>m.id),['previous','current']);
+ assert.equal(app.api.nativeDraft('dm:'+nativeId).text,'Draft for a friend');
+ assert.equal(app.api.nativeDraft('channel:one').text,'');
+});
+test('a pending DM cannot leave a newly selected channel stuck loading or block its refresh',async()=>{
+ const app=client();await app.start();const conversation=nativeFixture(app);const held=deferred();
+ app.server.replies.set('/api/messages/conversations/'+nativeId,held.promise);
+ const opening=app.api.openNativeConversation(nativeId);
+ await openTestServer(app);
+ app.server.replies.set('/api/live/channels/one/messages?limit=50',app.response(channelSnapshot(nativeMessage('previous',2))));
+ await app.api.openChannel('one');
+ held.resolve(app.response({conversation}));await opening;
+ channelChanges(app);await app.api.refreshNativeMessages();
+ assert.equal(app.api.state.nativeLoading,false);
+ assert.deepEqual(Array.from(app.api.state.messages,m=>m.id),['previous','current']);
+});
+test('switching to a DM before channel history arrives still allows fresh DM updates',async()=>{
+ const app=client();await app.start();await openTestServer(app);const held=deferred();
+ app.server.replies.set('/api/live/channels/one/messages?limit=50',held.promise);
+ const opening=app.api.openChannel('one');
+ nativeFixture(app,{messages:[nativeMessage('dm-1',1)]});await app.api.openNativeConversation(nativeId);
+ held.resolve(app.response(channelSnapshot(nativeMessage('stale',94))));await opening;
+ app.server.replies.set('/api/messages/conversations/'+nativeId+'/messages?after=1&changesAfter=1&limit=100',app.response({messages:[nativeMessage('dm-2',2)],changes:[],changeCursor:2,securityMode:'standard'}));
+ await app.api.refreshNativeMessages();
+ assert.equal(app.api.state.loading,false);
+ assert.deepEqual(Array.from(app.api.state.nativeMessages,m=>m.id),['dm-1','dm-2']);
+});
+test('a send acknowledgement ahead of unread history does not skip intervening messages on refresh',async()=>{
+ const app=client();await app.start();await openConsentedNative(app,{messages:[nativeMessage('initial',1)],unreadCount:3});
+ const sent={...nativeMessage('mine',4,'Sent after reopening'),author_id:'account-a'};
+ app.server.replies.set('/api/messages/conversations/'+nativeId+'/messages',app.response({message:sent},201));
+ app.nodes.get('home-native-input').value=sent.text;await app.api.sendNative();
+ assert.deepEqual(Array.from(app.api.state.nativeMessages,m=>m.id),['initial','mine']);
+ app.server.replies.set('/api/messages/conversations/'+nativeId+'/messages?after=1&changesAfter=1&limit=100',app.response({messages:[nativeMessage('second',2),nativeMessage('third',3),sent],changes:[sent],changeCursor:2,securityMode:'standard'}));
+ await app.api.refreshNativeMessages();
+ assert.deepEqual(Array.from(app.api.state.nativeMessages,m=>m.id),['initial','second','third','mine']);
+ assert.equal(app.api.state.nativeCursor,4);
+});
+
+function revisionFixture(app){
+ let stream;const timers=new Set();
+ app.window.VoidRealtime={create(config){stream=config;return {stop(){},state:()=>({phase:'live'})};}};
+ app.context.setTimeout=(fn,delay)=>{if(delay===40)timers.add(fn);return fn;};
+ app.context.clearTimeout=fn=>timers.delete(fn);
+ return {revision:seq=>stream.onRevision({accountRevision:1,conversationRevision:seq,seq}),async flush(){
+  assert.equal(timers.size,1,'newer hints should queue a single catch-up read');
+  const [task]=timers;timers.delete(task);await task();
+ }};
+}
+test('live revisions arriving during a pending poll coalesce into one read from the committed cursor',async()=>{
+ const app=client();await app.start();const hints=revisionFixture(app);await openConsentedNative(app,{messages:[nativeMessage('one',1)]});
+ const held=deferred(),path='/api/messages/conversations/'+nativeId+'/messages?after=';
+ app.server.replies.set(path+'1&changesAfter=1&limit=100',held.promise);
+ const first=hints.revision(2);await hints.revision(3);await hints.revision(4);
+ assert.equal(app.calls.filter(call=>call.url.startsWith(path)).length,1);
+ held.resolve(app.response({messages:[nativeMessage('two',2)],changes:[],changeCursor:2}));await first;
+ app.server.replies.set(path+'2&changesAfter=2&limit=100',app.response({messages:[nativeMessage('three',3),nativeMessage('four',4)],changes:[],changeCursor:4}));
+ await hints.flush();assert.deepEqual(Array.from(app.api.state.nativeMessages,m=>m.seq),[1,2,3,4]);
+ assert.equal(app.calls.filter(call=>call.url.startsWith(path)).length,2);
+});
+test('a live revision during initial channel loading is replayed after the snapshot commits',async()=>{
+ const app=client();await app.start();const hints=revisionFixture(app);await openTestServer(app);const held=deferred();
+ app.server.replies.set('/api/live/channels/one/messages?limit=50',held.promise);
+ const opening=app.api.openChannel('one');await hints.revision(3);
+ held.resolve(app.response(channelSnapshot(nativeMessage('previous',2))));await opening;
+ channelChanges(app);await hints.flush();assert.deepEqual(Array.from(app.api.state.messages,m=>m.seq),[2,3]);
+});
+
 test('unconfigured encrypted options offer a deliberate working standard route without sending',async()=>{
  const app=client();await app.start();app.api.action('secure-connect');const html=app.nodes.get('home-dialog').innerHTML;assert.match(html,/Encrypted messaging is not configured/);assert.match(html,/Review standard messaging/);assert.match(html,/not end-to-end encrypted/);assert.ok(!app.calls.some(c=>c.request.method==='POST'));assert.equal(app.api.state.nativeConversations.length,0);
 });

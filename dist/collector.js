@@ -405,7 +405,7 @@
       body.innerHTML='<div class="cl-choice-stage" data-cl-packing></div><div class="cl-choice"><b>'+esc(data.capsule.source==='weekly'?'Weekly capsule':'Welcome capsule')+'</b>'+previewLink()+
         (families.length>1?'<fieldset class="cl-family-choices"><legend>Choose a family</legend>'+families.map(f=>choiceFamily(f,f.id===family.id,!!hint)).join('')+'</fieldset><p class="cl-choice-note">This capsule draws only from the families shown here. The preview gallery includes other editions.</p>':'<h3>'+esc(family.name)+'</h3>')+
         '<details open><summary>View contents and odds</summary><p>One model from '+esc(family.name)+' · Frozen contents</p><details><summary>Technical details</summary>'+esc(family.tableVersion)+'</details><ul class="cl-odds">'+family.models.map(m=>'<li><span>'+host.art(m.id)+'<button type="button" data-cl="preview-contents" data-model="'+esc(m.id)+'">'+esc(m.name)+'</button></span><span>'+esc(m.tier)+' · '+percent(m.weight,total)+'</span></li>').join('')+'</ul></details>'+
-        '<label class="cl-sound"><input type="checkbox" data-cl-sound '+(soundOpted?'checked':'')+'> Play a quiet opening sound</label><p data-cl-status role="status">'+(hint?'A previous request used this family. You can check its result or retry that same request.':'Opening adds one copy and one family stamp. Duplicates are possible.')+'</p><p data-cl-error role="alert"></p><div class="cl-actions">'+(hint?button('recover','Check result'):'')+button('open',hint?'Retry same opening':'Open capsule',!online()||!canOpen?'disabled':'',true)+'</div>'+(!canOpen?'<p>New openings are temporarily paused. This capsule is saved.</p>':'')+'</div>';
+        '<label class="cl-sound"><input type="checkbox" data-cl-sound '+(soundOpted?'checked':'')+'> Play a quiet opening sound</label><p data-cl-status role="status">'+(hint?'A previous request used this family. You can check its result or retry that same request.':'Opening adds one copy and one family stamp. Duplicates are possible.')+'</p><p data-cl-error role="alert"></p><div class="cl-actions">'+(hint?button('recover','Check result'):'')+button('open',hint?'Retry same opening':'Open capsule',!canOpen?'disabled':online()?'':'disabled data-cl-offline',true)+'</div>'+(!canOpen?'<p>New openings are temporarily paused. This capsule is saved.</p>':'')+'</div>';
       const sealed=body.querySelector('[data-cl-packing]');
       capsuleArt(sealed,family.id);
       window.VoidlineCapsuleStage?.enhance?.(sealed,family.id);
@@ -442,8 +442,9 @@
       }catch(error){if(visible(s))s.node.innerHTML='<p role="alert">'+esc(error.message||'Capsule unavailable')+'</p>'+button('recover','Check again');}
     }
     async function recover(s,afterSubmit=false){
-      if(!online()){blockError(s,Error('Reconnect to confirm the saved result.'));return;}
       try{
+        if(!online())throw Error('Reconnect to confirm the saved result.');
+        s.node.innerHTML='<p role="status">Checking capsule…</p>';
         const d=await app.request('/api/capsules/'+encodeURIComponent(s.capsuleId));if(!visible(s))return;
         s.data=d;applyStamps(d);
         if(d.opening){saveHint(s.capsuleId,null);host.invalidate();dirtyPage=true;committed(s,d.opening,false,afterSubmit);}
@@ -530,9 +531,14 @@
         capsuleArt(packing,s.opening.familyId);
         const tierIndex=window.VoidlineCapsuleStage?.prepareReveal?.(wrap,s.opening.familyId,m);
         run.physical=window.VoidCapsule3D?.mount?.(wrap,s.opening.familyId,m.id,tierIndex,run.abort.signal);
-        run.slow=setTimeout(()=>{if(active()){run.delayed=true;finish(s,'Animation loading… Your gift is saved.',true);}},950);
+        run.slow=setTimeout(()=>{
+          if(!active())return;
+          if(s.onLoading)return s.onLoading(true);
+          run.delayed=true;finish(s,'Animation loading… Your gift is saved.',true);
+        },950);
         const loaded=await Promise.race([Promise.resolve(art?.prepare?.(stage,m.id,{detail:true,signal:run.abort.signal})),new Promise(done=>{timer=setTimeout(()=>done(null),7500);})]);
         if(!active())return;clearTimeout(run.slow);clearTimeout(timer);timer=null;
+        s.onLoading?.(false);
         if(!loaded?.svg){finish(s,'The motion could not load. The saved result is available.');return;}
         if(run.delayed){finish(s,'Animation ready. Select Replay reveal to play it.');return;}
         packing.firstElementChild?.classList.add('is-open');wrap.dataset.clState='revealing';status(s,'Opening…');
@@ -628,7 +634,8 @@
         try{const data=await app.request('/api/capsules/'+encodeURIComponent(s.capsuleId));if(!visible(s))return;if(!data.opening)throw Error('The saved receipt is unavailable.');applyStamps(data);s.opening=data.opening;return reveal(s);}
         finally{if(b.isConnected)b.disabled=false;}
       }
-      if(k==='ack'&&online()){b.disabled=true;try{const response=await app.request('/api/capsules/'+encodeURIComponent(s.capsuleId)+'/ack',{});if(visible(s)&&response?.opening){dirtyPage=true;applyStamps(response);committed(s,response.opening,false);}}finally{if(b.isConnected)b.disabled=false;}return;}
+      if(k==='ack'&&!online())return blockError(s,Error('Reconnect to mark this opening as seen.'));
+      if(k==='ack'){b.disabled=true;try{const response=await app.request('/api/capsules/'+encodeURIComponent(s.capsuleId)+'/ack',{});if(visible(s)&&response?.opening){dirtyPage=true;applyStamps(response);committed(s,response.opening,false);}}finally{if(b.isConnected)b.disabled=false;}return;}
       if(k==='view-copy'&&o.currentlyOwned)return host.inspect(o.modelId,o.instanceId,()=>capsule(s.capsuleId));
       if(k==='display'&&o.currentlyOwned&&!o.currentlyReserved)return host.display(o.instanceId);
       if(k==='gift'&&o.currentlyOwned&&!o.currentlyReserved)return host.gift(o.instanceId);
@@ -651,6 +658,11 @@
     document.addEventListener('visibilitychange',onVisibility);
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',onVisibility);
     window.addEventListener('voidline:theme',onVisibility);
+    window.addEventListener('online',()=>{
+      if(!screen||!visible(screen)||!online())return;
+      const open=screen.node.querySelector('[data-cl="open"][data-cl-offline]');
+      if(open){open.disabled=false;open.removeAttribute('data-cl-offline');}
+    });
     window.addEventListener('pagehide',close);
     return {open,reset,close,prime,stampProgress:familyId=>stampProgress(priceFamily(familyId)),soundHTML(){loadSoundPreference();return '<label class="cl-sound"><input type="checkbox" data-cl-sound '+(soundOpted?'checked':'')+'> Gift sounds on this device</label>'+(window.VoidlineCapsuleStage?.ambientSetting?.()||'');},leave(){pageSeq++;close();}};
   }

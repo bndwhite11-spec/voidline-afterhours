@@ -58,6 +58,52 @@ await check('a delayed capture after cancel releases every acquired track and se
   f.ctl.end();resume(f.stream);await starting;assert(f.tracks.every(t=>t.stopped));assert.deepEqual(f.events,[]);
  }finally{f.ctl.close();}
 });
+await check('a missing or denied voice microphone explains how to recover and never requests a camera',async()=>{
+ for(const [name,expected] of [['NotAllowedError',/site settings/],['NotFoundError',/Connect your microphone/]]){
+  let requested;
+  const f=fixture({media:{getUserMedia:async options=>{requested=options;throw Object.assign(Error(),{name});}}});
+  try{
+   await f.ctl.start(room,'voice');assert.deepEqual(requested,{audio:true,video:false});
+   const last=f.states.at(-1);assert.equal(last.phase,'ended');assert.match(last.reason,expected);assert.doesNotMatch(last.reason,/camera/i);assert.deepEqual(f.events,[]);
+  }finally{f.ctl.close();}
+ }
+});
+await check('losing the camera or microphone releases all capture and remote playback tracks',async()=>{
+ for(const kind of ['audio','video']){
+  const f=fixture(),remote={stop(){this.stopped=true;}};
+  try{
+   const index=f.tracks.findIndex(t=>t.kind===kind);
+   const unplugged=f.tracks[index]=Object.assign(new EventTarget(),f.tracks[index]);
+   await f.incoming();await f.ctl.answer();
+   f.pc.ontrack({streams:[{getTracks:()=>[remote]}]});
+   f.pc.connectionState='connected';f.pc.onconnectionstatechange();
+   unplugged.dispatchEvent(new Event('ended'));await Promise.resolve();
+   const last=f.states.at(-1);assert.equal(last.phase,'ended');assert.equal(last.camera,false);assert.equal(last.mic,false);
+   assert.match(last.reason,kind==='audio'?/Microphone disconnected/:/Camera disconnected/);
+   assert(f.tracks.every(t=>t.stopped));assert(remote.stopped);assert(f.pc.closed);
+   assert.deepEqual(f.events.map(e=>e.action),['ringing','answer','end']);
+  }finally{f.ctl.close();}
+ }
+});
+await check('a stalled permission prompt or invitation times out and late media cannot revive the call',async()=>{
+ for(const hang of ['permission','invitation']){
+  const original={setTimeout,clearTimeout},timers=new Set();let resume;
+  globalThis.setTimeout=(fn,ms)=>{const timer={fn,ms};timers.add(timer);return timer;};
+  globalThis.clearTimeout=timer=>timers.delete(timer);
+  const stalled=()=>new Promise(resolve=>resume=resolve);
+  const f=fixture(hang==='permission'?{media:{getUserMedia:stalled}}:{send:async(r,content)=>{f.events.push(content);if(content.action==='offer')await stalled();}});
+  try{
+   const start=f.ctl.start(room,'video');
+   for(let i=0;i<10&&!resume;i++)await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(typeof resume,'function');assert.equal(timers.size,1);
+   const [deadline]=timers;assert(deadline.ms>0&&deadline.ms<=45000);deadline.fn();await start;
+   const last=f.states.at(-1);assert.equal(last.phase,'ended');assert.match(last.reason,/timed out|did not respond/);
+   assert.equal(timers.size,0);resume(f.stream);await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(f.states.at(-1),last);assert(f.tracks.every(t=>t.stopped));
+   assert.deepEqual(f.events.map(e=>e.action),hang==='permission'?[]:['offer','end']);
+  }finally{f.ctl.close();Object.assign(globalThis,original);}
+ }
+});
 await check('terminal events arriving before a replayed offer do not ring again',async()=>{
  const f=fixture();try{await f.incoming({...offer,action:'end'});await f.incoming();assert.deepEqual(f.states,[]);assert.equal(f.media,0);}finally{f.ctl.close();}
 });
@@ -116,10 +162,16 @@ await check('actual messenger device-update callbacks stop calls when the select
    Object.defineProperty(globalThis,'navigator',{configurable:true,value:{mediaDevices:{getUserMedia:async()=>stream}}});Object.defineProperty(globalThis,'RTCPeerConnection',{configurable:true,value:Peer});
    let selectedKey='peer-key',present=true;
    f.crypto.getUserDeviceInfo=async users=>new Map(users.map(user=>[user,user==='@owner:matrix.example'?new Map([['DEV',{deviceId:'DEV',getIdentityKey:()=>'CURVEKEY'}]]):new Map([['OTHER',{deviceId:'OTHER',getIdentityKey:()=>'other-key'}],...(present?[['PEER',{deviceId:'PEER',getIdentityKey:()=>selectedKey}]]:[])])]));
-   const app=create({callsEnabled:true,callPermission:async()=>({allowed:true}),onCall:state=>states.push(state)},f.deps);
+   let allowed=false;const app=create({callsEnabled:true,callPermission:async()=>({allowed}),onCall:state=>states.push(state)},f.deps);
    try{
     await app.connect({homeserver:'https://matrix.example',accountId:'app-account',accessToken:'MEMORY_TOKEN',storagePassword:'private vault passphrase',expectedUserId:'@owner:matrix.example',expectedDeviceId:'DEV'});
     f.latest.getAccountData=()=>({getContent:()=>({'@member:matrix.example':[f.room.roomId]})});f.latest.turnServer=async()=>relay;
+    assert.equal(app.callsAvailable(),true);f.latest.emit(f.deps.sdk.ClientEvent.Sync,'ERROR');
+    assert.equal(app.callsAvailable(),false);assert.throws(()=>app.startCall(f.room.roomId,'voice'),/unavailable/);
+    f.latest.emit(f.deps.sdk.ClientEvent.Sync,'SYNCING');assert.equal(app.callsAvailable(),true);
+    await app.startCall(f.room.roomId,'voice');assert.equal(states.at(-1).phase,'ended');assert.match(states.at(-1).reason,/unavailable/);
+    assert.equal(pc,undefined);assert(!f.calls.some(call=>call[0]==='send'&&call[2]===CALL_EVENT));
+    allowed=true;
     await app.startCall(f.room.roomId,'voice');const sent=f.calls.find(call=>call[0]==='send'&&call[2]===CALL_EVENT)[3];
     const content={v:1,id:sent.id,from:'PEER',to:'DEV',action:'answer',description:{type:'answer',sdp}};
     f.latest.emit(f.deps.sdk.RoomEvent.Timeline,{isEncrypted:()=>true,getTs:()=>Date.now(),getType:()=>CALL_EVENT,isDecryptionFailure:()=>false,getContent:()=>content,getSender:()=>'@member:matrix.example',getSenderKey:()=>'peer-key'},f.room,false,false);

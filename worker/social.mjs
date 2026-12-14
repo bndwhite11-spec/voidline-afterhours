@@ -146,14 +146,19 @@ export async function handleSocialRequest(request,env){
   }
   if(path.length===1&&path[0]==='blocks'){
    check(typeof body.active==='boolean',400,'invalid_state','Choose whether to block this account.');
-   let target;if(typeof body.accountId==='string')target=await q(db,"SELECT id FROM live_accounts WHERE id=? AND username IS NOT NULL AND account_status='active'",body.accountId).first();else target=await accountByName(db,body.username);
+   let target;
+   if(typeof body.accountId==='string'){
+    target=await q(db,"SELECT id FROM live_accounts WHERE id=? AND username IS NOT NULL AND account_status='active'",body.accountId).first();
+    // A listed block belongs to the blocker even if its target no longer has an active account.
+    if(!target&&!body.active)target=await q(db,'SELECT blocked_id AS id FROM social_blocks WHERE blocker_id=? AND blocked_id=?',user.id,body.accountId).first();
+   }else target=await accountByName(db,body.username);
    if(!target||target.id===user.id)throw unavailable();
    const guard={sql:active.sql+' AND '+activeTargetSql,args:[...active.args,target.id]};
    if(body.active)await db.batch([
     q(db,'INSERT OR IGNORE INTO social_blocks(blocker_id,blocked_id,created_at) SELECT ?,?,? WHERE '+guard.sql,user.id,target.id,now,...guard.args),
     q(db,"UPDATE social_requests SET state='cancelled',updated_at=? WHERE ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?)) AND "+guard.sql,now,user.id,target.id,target.id,user.id,...guard.args)
-   ]);else await q(db,'DELETE FROM social_blocks WHERE blocker_id=? AND blocked_id=? AND '+guard.sql,user.id,target.id,...guard.args).run();
-   await requireActive(db,active);if(!await q(db,'SELECT 1 AS allowed WHERE '+activeTargetSql,target.id).first())throw unavailable();
+   ]);else await q(db,'DELETE FROM social_blocks WHERE blocker_id=? AND blocked_id=? AND '+active.sql,user.id,target.id,...active.args).run();
+   await requireActive(db,active);if(body.active&&!await q(db,'SELECT 1 AS allowed WHERE '+activeTargetSql,target.id).first())throw unavailable();
    const ownBlock=await q(db,'SELECT 1 AS found FROM social_blocks WHERE blocker_id=? AND blocked_id=?',user.id,target.id).first();check(body.active?!!ownBlock:!ownBlock,409,'request_changed','This block changed before it could be saved. Refresh Friends.');
    return json({blocked:body.active});
   }

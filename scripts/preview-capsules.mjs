@@ -158,7 +158,8 @@ function viewer(catalog,assets){
     frame.setAttribute('aria-busy','true');
     control('Skip','skip');
     $('note').textContent='';
-    const s=screen={node:frame,opening:{familyId:selected.familyId,modelId:selected.id,model:selected}};
+    const s=screen={node:frame,opening:{familyId:selected.familyId,modelId:selected.id,model:selected},
+      onLoading:pending=>{$('note').textContent=pending?'Loading animation…':'';}};
     reveal(s).catch(()=>finish(s,'unavailable'));
   }
   function step(dir,auto=false){

@@ -21,4 +21,52 @@ test('live recorder starts only on deliberate action and account lock releases m
 test('failed upload preserves retry ID and acknowledged uploads enter the original outbox before closing',async()=>{const f=fixture();f.api.open(f.bridge);const state=f.seam.active();await f.seam.select(state,new File(['plain text'],'note.txt',{type:'text/plain'}));let calls=0;f.context.window.VoidProfileMedia.upload=async options=>{f.uploads.push(options);if(++calls===1)throw Error('Storage unavailable');return{id:'b'.repeat(64),url:'/api/media/'+'b'.repeat(64)};};await f.seam.upload(state);assert.match(f.nodes.get('[data-vn-status]').textContent,/Storage unavailable/);await f.seam.upload(state);assert.equal(f.uploads[0].clientId,f.uploads[1].clientId);assert.equal(f.uploads[1].conversationId,f.bridge.conversationId);assert.equal(f.enqueued.length,0);f.nodes.get('[data-vn-caption]').value='My file';await f.seam.send(state);assert.equal(f.enqueued.length,1);assert.equal(f.enqueued[0].text,'My file');assert.equal(f.root.isConnected,false);assert.equal(f.requests.length,0);});
 test('cancelling an acknowledged unclaimed upload queues server cancellation; stale account never queues content',async()=>{const f=fixture();f.api.open(f.bridge);let state=f.seam.active();await f.seam.select(state,new File(['x'],'note.txt',{type:'text/plain'}));await f.seam.upload(state);f.api.dispose();assert.equal(f.requests[0].route,'/api/media/'+'a'.repeat(64)+'/cancel');const g=fixture();g.api.open(g.bridge);state=g.seam.active();await g.seam.select(state,new File(['x'],'note.txt',{type:'text/plain'}));await g.seam.upload(state);g.setCurrent(false);await g.seam.send(state);assert.equal(g.enqueued.length,0);g.api.dispose();assert.equal(g.requests.length,0);});
 test('a slower earlier image inspection cannot replace a newer selected file',async()=>{const f=fixture(),decode=held();f.api.open(f.bridge);const state=f.seam.active(),older={size:32,type:'image/png',name:'older.png',arrayBuffer:()=>decode.promise};const first=f.seam.select(state,older);await f.seam.select(state,new File(['newer image'],'newer.png',{type:'image/png'}));decode.resolve(new Uint8Array([1,2,3]).buffer);await first;assert.equal(state.file.name,'newer.png');assert.match(f.nodes.get('[data-vn-preview]').innerHTML,/newer.png/);f.api.dispose();});
+test('selecting another file after an upload resets the upload button and never resends the old asset',async()=>{
+ const f=fixture();f.api.open(f.bridge);const state=f.seam.active(),upload=f.nodes.get('[data-vn-upload]'),send=f.nodes.get('[data-vn-send]');
+ await f.seam.select(state,new File(['old'],'first.txt',{type:'text/plain'}));await f.seam.upload(state);
+ assert.equal(upload.disabled,true);assert.equal(send.disabled,false);
+ await f.seam.select(state,new File(['bad'],'bad.exe',{type:'application/octet-stream'}));
+ assert.equal(upload.disabled,true);assert.equal(send.disabled,false);assert.equal(f.requests.length,0);
+ await f.seam.select(state,new File(['new'],'second.txt',{type:'text/plain'}));
+ assert.equal(upload.disabled,false);assert.equal(upload.textContent,'Upload file');assert.equal(send.disabled,true);
+ await f.seam.send(state);assert.equal(f.enqueued.length,0);assert.equal(f.requests.length,1);f.api.dispose();
+});
+test('voice mode rejects non-audio files before uploading and describes the accepted types',async()=>{
+ const f=fixture();f.api.open({...f.bridge,kind:'voice'});const state=f.seam.active();
+ await f.seam.select(state,new File(['old'],'note.txt',{type:'text/plain'}));await f.seam.upload(state);
+ assert.equal(f.uploads.length,0);assert.equal(f.nodes.get('[data-vn-upload]').disabled,true);
+ assert.match(f.nodes.get('[data-vn-status]').textContent,/audio/);assert.doesNotMatch(f.root.innerHTML,/PNG, JPEG/);f.api.dispose();
+});
+test('a new recording cannot enqueue a previous voice upload until the replacement recording is discarded',async()=>{
+ const f=fixture(),permission=held();f.api.open({...f.bridge,kind:'voice'});const state=f.seam.active(),send=f.nodes.get('[data-vn-send]');
+ await f.seam.select(state,new File(['old'],'old.ogg',{type:'audio/ogg'}));await f.seam.upload(state);assert.equal(send.disabled,false);
+ f.context.navigator.mediaDevices.getUserMedia=()=>permission.promise;
+ const pending=f.seam.record(state);assert.equal(send.disabled,true);await f.seam.send(state);assert.equal(f.enqueued.length,0);
+ permission.resolve({getTracks:()=>[{stop(){}}]});await pending;
+ assert.equal(send.disabled,true);await f.seam.send(state);assert.equal(f.enqueued.length,0);
+ state.cancelRecording();assert.equal(send.disabled,false);await f.seam.send(state);assert.equal(f.enqueued.length,1);
+});
+test('disconnecting a microphone releases the recording and leaves an actionable error after the stop event',async()=>{
+ const f=fixture(),events={};let released=0;
+ const track={stop(){released++;},addEventListener(name,fn){events[name]=fn;}};
+ f.context.navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[track]});
+ f.api.open({...f.bridge,kind:'voice'});const state=f.seam.active();await f.seam.record(state);
+ events.ended();assert.equal(released,1);assert.equal(f.timers.size,0);
+ assert.match(f.nodes.get('[data-vn-status]').textContent,/disconnected/);assert.equal(f.nodes.get('[data-vn-record]').disabled,false);
+ assert.equal(f.nodes.get('[data-vn-stop]').disabled,true);assert.equal(f.uploads.length,0);f.api.dispose();
+});
+
+test('a reviewed replacement recording cancels only the old asset and queues the new recording with its caption',async()=>{
+ const f=fixture();f.api.open({...f.bridge,kind:'voice'});const state=f.seam.active();
+ await f.seam.select(state,new File(['old'],'old.ogg',{type:'audio/ogg'}));await f.seam.upload(state);
+ await f.seam.record(state);
+ state.recorder.events.dataavailable({data:new Blob(['new recording'])});state.recorder.stop();
+ assert.equal(f.requests.length,1);assert.equal(state.file.name,'voice.webm');assert.equal(await state.file.text(),'new recording');
+ assert.equal(f.nodes.get('[data-vn-send]').disabled,true);assert.equal(f.nodes.get('[data-vn-upload]').disabled,false);
+ f.context.window.VoidProfileMedia.upload=async options=>{f.uploads.push(options);return{id:'b'.repeat(64)};};
+ await f.seam.upload(state);assert.notEqual(f.uploads[1].clientId,f.uploads[0].clientId);
+ f.nodes.get('[data-vn-caption]').value='New voice note';await f.seam.send(state);
+ assert.equal(f.enqueued.length,1);assert.equal(f.enqueued[0].asset.id,'b'.repeat(64));assert.equal(f.enqueued[0].text,'New voice note');assert.equal(f.timers.size,0);
+});
+
 (async()=>{let failed=0;for(const[name,run]of tests){try{await run();console.log('PASS '+name);}catch(error){failed++;console.error('FAIL '+name,error.stack);}}console.log(`${tests.length-failed}/${tests.length} Standard media controller checks passed. Controlled DOM, recorder and transport; no actual microphone, file picker or browser layout claim.`);process.exitCode=failed?1:0;})();

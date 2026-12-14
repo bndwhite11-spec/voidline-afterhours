@@ -27,6 +27,26 @@ async function run(){
       w.dispatchEvent(new w.Event('hashchange'));
       assert.equal(d.querySelector('#variants button[aria-pressed=true]').dataset.model,model.id);
     };
+    // A real award surfaces its receipt at 950 ms. A gallery preview has
+    // no receipt, so that threshold must not stop a slow artwork load.
+    const timeout=w.setTimeout.bind(w);
+    let slow;
+    w.setTimeout=(fn,ms,...args)=>{
+      if(ms===950)slow=fn;
+      return timeout(fn,ms,...args);
+    };
+    visit(catalog[0]);
+    id('play').click();
+    assert.equal(typeof slow,'function');
+    slow();
+    assert.equal(id('frame').dataset.view,'playing');
+    assert.match(id('note').textContent,/loading/i);
+    for(let i=0;i<100&&d.querySelector('[data-cl-state=committed]');i++)await delay(4);
+    assert(d.querySelector('[data-cl-state=revealing]'));
+    assert.equal(id('note').textContent,'');
+    id('play').click();
+    assert.equal(id('frame').dataset.view,'gift');
+    w.setTimeout=timeout;
     for(const item of catalog){
       visit(item);
       assert.ok(d.querySelector('#frame .case-preview svg'),item.id+' has no fallback');

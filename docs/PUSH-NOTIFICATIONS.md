@@ -8,8 +8,9 @@ recipient delivery of a message or a read receipt.
 
 ## Explicit device opt-in
 
-Opening settings never requests permission. The user chooses Enable, the client
-checks configuration, requests browser permission, registers `/push-worker.js`,
+Opening settings reads the server configuration and browser subscription without
+requesting permission. When the user chooses Enable, the client requests browser
+permission during the tap, registers `/push-worker.js`,
 creates a real PushManager subscription and saves it through an authenticated
 API. Unsupported browsers and denied permission have visible states. A preview
 frame may prohibit the browser permission prompt; open the app in a browser tab.
@@ -21,7 +22,14 @@ server subscription records. Offline server cleanup is reported separately.
 
 The service worker handles push/click only. It has no fetch handler and never
 caches credentials, API responses, messages or decrypted media. Click targets
-are sanitized again to same-origin application hash routes.
+are sanitized again to same-origin application hash routes. Native and community
+message notifications include the exact message ID. A test opens account settings.
+
+A test request sends the current browser subscription endpoint to the authenticated
+API. The API must match it to a subscription on the current account and session.
+Older clients without the endpoint can test only a single unambiguous registration.
+The event stores the subscription ID and a unique test ID. An expired subscription
+requires a fresh opt-in before testing again.
 
 ## Privacy and authorization
 
