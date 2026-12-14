@@ -1,0 +1,112 @@
+/* Switch tester. Let the acrylic hood clear the rails before the rebound. */
+.cl-reveal[data-vc-family=pepe-keycap] .vc-case-dome {
+  --vc-motion:vc-tester-hood;--vc-delay:.208s;--vc-duration:.244s;
+}
+.cl-reveal[data-vc-family=pepe-keycap] .vc-case-stem {
+  --vc-motion:vc-tester-pop;--vc-delay:.29s;--vc-duration:.236s;
+}
+.vc-case-tester-spring {
+  --vc-motion:vc-tester-coil;--vc-delay:.29s;--vc-duration:.236s;
+  transform-origin:105px 77px;
+}
+@keyframes vc-tester-hood {
+  28% {transform:translateY(-10px)}
+  51% {transform:translate(-6px,-17px);opacity:.87}
+  100% {transform:translate(-35px,-37px);opacity:0}
+}
+@keyframes vc-tester-pop {
+  26% {transform:translateY(6px)}
+  66% {transform:translateY(-10px)}
+  86% {transform:translateY(-4px)}
+  100% {transform:translateY(-6px)}
+}
+@keyframes vc-tester-coil {
+  26% {transform:scaleY(.58)}
+  66% {transform:scaleY(1.7)}
+  86% {transform:scaleY(1.28)}
+  100% {transform:scaleY(1.42)}
+}
+/* The two deck shells slide along the same inclined track. */
+.vc-case-deck-left,.vc-case-deck-right {--vc-motion:vc-deck-part;--vc-duration:.256s}
+.vc-case-deck-left {--vc-delay:.175s;--deck-direction:-1}
+.vc-case-deck-right {--vc-delay:.204s;--deck-direction:1}
+@keyframes vc-deck-part {
+  22% {transform:translate(calc(var(--deck-direction)*6px),-4px)}
+  52% {transform:translate(calc(var(--deck-direction)*46px),calc(var(--deck-direction)*-8px));opacity:1}
+  100% {transform:translate(calc(var(--deck-direction)*134px),calc(var(--deck-direction)*-22px));opacity:0}
+}
+.vc-case-key-bank-0 {--vc-delay:.285s}
+.vc-case-key-bank-1 {--vc-delay:.314s}
+.vc-case-key-bank-2 {--vc-delay:.343s}
+.vc-case-key-bank-3 {--vc-delay:.372s}
+.vc-case-key-bank-0,.vc-case-key-bank-1,.vc-case-key-bank-2,.vc-case-key-bank-3 {
+  --vc-motion:vc-deck-key;--vc-duration:.16s;
+}
+@keyframes vc-deck-key {
+  26% {transform:translateY(2px)}
+  58% {transform:translateY(-9px)}
+  85% {transform:translateY(1px)}
+}
+/* Archive. A short reflection crosses the cover, then the two molded
+   retaining pins retract while the counter-rotating hubs unlock. */
+.vc-case-tape-glint {
+  --vc-motion:vc-tape-reflection;--vc-duration:.255s;--vc-delay:.028s;opacity:0;
+}
+.vc-case-supply-wheel,.vc-case-takeup-wheel {
+  --vc-duration:.24s;--vc-delay:.213s;transform-origin:0 -9px;
+}
+.vc-case-supply-wheel {--vc-motion:vc-tape-unwind}
+.vc-case-takeup-wheel {--vc-motion:vc-tape-rewind}
+.vc-case-retainer {
+  --vc-motion:vc-tape-release;--vc-duration:.165s;--vc-delay:.293s;
+}
+@keyframes vc-tape-reflection {
+  20% {opacity:.9}
+  100% {transform:translate(77px,-12px);opacity:0}
+}
+@keyframes vc-tape-unwind {to {transform:rotate(-90deg)}}
+@keyframes vc-tape-rewind {to {transform:rotate(90deg)}}
+@keyframes vc-tape-release {
+  25% {transform:translateY(-2px)}
+  80%,100% {transform:translateY(7px)}
+}
+/* Portable terminal. The pull tab swings freely as the slider rounds
+   the near corner. The padded cover and folded strap have separate hinges. */
+.vc-case-webbing {
+  --vc-motion:vc-loosen-strap;--vc-duration:.24s;--vc-delay:.065s;transform-origin:55px 60px;
+}
+.cl-reveal[data-vc-family=pocket-terminal] .vc-case-zip {
+  --vc-motion:vc-zip-seam;--vc-delay:.065s;--vc-duration:.235s;transform-origin:35px 79px;
+}
+.vc-case-zip-tab {
+  --vc-motion:vc-swing-pull;--vc-delay:.067s;--vc-duration:.266s;transform-origin:35px 79px;
+}
+.cl-reveal[data-vc-family=pocket-terminal] .cl-art .vc-case-lid {
+  --vc-motion:vc-pouch-lid;--vc-duration:.265s;transform-origin:35px 60px;
+}
+.cl-reveal[data-vc-family=pocket-terminal] .vc-case-padding {
+  --vc-delay:.318s;--vc-duration:.2s;
+}
+@keyframes vc-loosen-strap {
+  25% {transform:skewY(-9deg) scaleY(1.08) skewY(9deg)}
+  78% {transform:skewY(-9deg) scaleY(-.44) skewY(9deg)}
+  100% {transform:skewY(-9deg) scaleY(-.37) skewY(9deg)}
+}
+@keyframes vc-zip-seam {
+  24% {transform:translate(26px,16px) rotate(6deg)}
+  37% {transform:translate(38px,18px) rotate(-28deg)}
+  86% {transform:translate(134px,3px) rotate(-33deg)}
+  100% {transform:translate(141px,-3px) rotate(-57deg)}
+}
+@keyframes vc-swing-pull {
+  24% {transform:rotate(38deg)}
+  61% {transform:rotate(76deg)}
+  82% {transform:rotate(36deg)}
+  100% {transform:rotate(66deg)}
+}
+@keyframes vc-pouch-lid {
+  31% {transform:skewY(-9deg) scaleY(.22) skewY(9deg)}
+  71% {transform:skewY(-9deg) scaleY(-1.16) skewY(9deg)}
+  86% {transform:skewY(-9deg) scaleY(-.89) skewY(9deg)}
+  100% {transform:skewY(-9deg) scaleY(-.98) skewY(9deg)}
+}

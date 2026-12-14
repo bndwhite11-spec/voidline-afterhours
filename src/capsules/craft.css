@@ -1,0 +1,148 @@
+/* The thread unwinds first. Motion on the loops is local to the rising bow. */
+.cl-reveal[data-vc-family="chudjak-plush"] .vc-case-stitch-pull {
+  --vc-motion:vc-unthread;--vc-delay:.085s;--vc-duration:.246s;transform-origin:80px 58px;
+}
+.cl-reveal[data-vc-family="chudjak-plush"] .vc-case-spool {
+  --vc-motion:vc-spool-turn;--vc-delay:.055s;--vc-duration:.21s;transform-origin:112px 63px;
+}
+.cl-reveal[data-vc-family="chudjak-plush"] .vc-case-bow-left {
+  --vc-motion:vc-loop-left;--vc-delay:.082s;--vc-duration:.22s;transform-origin:112px 65px;
+}
+.cl-reveal[data-vc-family="chudjak-plush"] .vc-case-bow-right {
+  --vc-motion:vc-loop-right;--vc-delay:.126s;--vc-duration:.185s;transform-origin:112px 65px;
+}
+.cl-reveal[data-vc-family="chudjak-plush"] .vc-case-lining {
+  --vc-motion:vc-quilt;--vc-delay:.32s;--vc-duration:.27s;transform-origin:105px 84px;
+}
+@keyframes vc-spool-turn {
+  24% {transform:rotate(14deg)}
+  to {transform:rotate(-107deg)}
+}
+@keyframes vc-unthread {
+  24% {transform:translate(2px,3px) rotate(3deg)}
+  63% {transform:translate(-5px,-11px) rotate(-17deg);opacity:1}
+  to {transform:translate(-20px,-27px) rotate(-49deg) scale(.68);opacity:0}
+}
+@keyframes vc-loop-left {
+  28% {transform:scale(.75,.54)}
+  71% {transform:rotate(42deg) scale(1.3,.85)}
+  to {transform:rotate(66deg) scale(.84,.28)}
+}
+@keyframes vc-loop-right {
+  42% {transform:rotate(-39deg) scale(1.16,.83)}
+  to {transform:rotate(-62deg) scale(.82,.34)}
+}
+@keyframes vc-quilt {
+  38% {transform:translateY(-3px) scale(1.01,1.35)}
+  72% {transform:scale(.98,.76)}
+  to {transform:scale(1.01,1.1)}
+}
+
+/* The heavy restraint swings down on its bottom hinge as the clamps part. */
+.cl-reveal[data-vc-family="copium-reserve"] .vc-case-regulator {
+  --vc-motion:vc-pressure-return;--vc-delay:.066s;--vc-duration:.23s;transform-origin:154px 56px;
+}
+.cl-reveal[data-vc-family="copium-reserve"] .vc-case-gauge {
+  --vc-motion:vc-gauge-lower;--vc-delay:.275s;--vc-duration:.21s;transform-origin:151px 75px;
+}
+.cl-reveal[data-vc-family="copium-reserve"] .vc-case-brace {
+  --vc-motion:vc-side-release;--vc-delay:.234s;--vc-duration:.235s;transform-origin:50px 70px;
+}
+.cl-reveal[data-vc-family="copium-reserve"] .vc-case-band {
+  --vc-motion:vc-cradle-open;--vc-delay:.165s;--vc-duration:.3s;transform-origin:79px 65px;
+}
+.cl-reveal[data-vc-family="copium-reserve"] .vc-case-restraint {
+  --vc-motion:vc-cradle-gate;--vc-delay:.268s;--vc-duration:.234s;transform-origin:77px 121px;
+}
+@keyframes vc-pressure-return {
+  17% {transform:rotate(12deg)}
+  73% {transform:rotate(-152deg)}
+  to {transform:rotate(-129deg)}
+}
+@keyframes vc-gauge-lower {
+  69% {transform:rotate(78deg) translateY(6px)}
+  to {transform:rotate(68deg) translateY(3px)}
+}
+@keyframes vc-side-release {
+  70% {transform:rotate(-69deg)}
+  to {transform:rotate(-57deg)}
+}
+@keyframes vc-cradle-open {
+  19% {transform:translateY(-3px) rotate(-4deg)}
+  78% {transform:rotate(-98deg)}
+  to {transform:rotate(-89deg)}
+}
+@keyframes vc-cradle-gate {
+  40% {transform:skewY(-10deg) scaleY(.05) skewY(10deg)}
+  80% {transform:skewY(-10deg) scaleY(-.82) skewY(10deg)}
+  to {transform:skewY(-10deg) scaleY(-.71) skewY(10deg)}
+}
+
+/* These two sliding inserts have no raised edge. A stationary projection
+   would leave a second copy of the tray as the drawer comes forward. */
+.cl-reveal:is([data-vc-family="copium-cartridge"],[data-vc-family="egoists-volume"]) .vc-case-front-plane use {
+  display:none;
+}
+
+/* A single light runs along the contacts before the indexed case ejects. */
+.cl-reveal[data-vc-family="copium-cartridge"] .vc-case-scanner {
+  --vc-motion:vc-reader-sweep;--vc-delay:.032s;--vc-duration:.185s;
+}
+.cl-reveal[data-vc-family="copium-cartridge"] .vc-case-seal {
+  --vc-motion:vc-tab-release;--vc-delay:.097s;--vc-duration:.184s;transform-origin:42px 59px;
+}
+.cl-reveal[data-vc-family="copium-cartridge"] .vc-case-sleeve {
+  --vc-motion:vc-shell-eject;--vc-delay:.215s;--vc-duration:.307s;
+}
+.cl-reveal[data-vc-family="copium-cartridge"] .vc-case-insert {
+  --vc-motion:vc-tray-catch;--vc-delay:.355s;--vc-duration:.205s;
+}
+@keyframes vc-reader-sweep {
+  0% {opacity:0}
+  21%,73% {opacity:1}
+  to {transform:translate(82px,-16px);opacity:0}
+}
+@keyframes vc-tab-release {
+  24% {transform:rotate(-7deg)}
+  68% {transform:rotate(-38deg) scaleY(.25);opacity:1}
+  to {transform:translate(-8px,-5px) rotate(-79deg) scaleY(.65);opacity:0}
+}
+@keyframes vc-shell-eject {
+  21% {transform:translate(7px,-1px)}
+  30% {transform:translate(6px,-1px)}
+  68% {transform:translate(89px,-17px);opacity:1}
+  to {transform:translate(185px,-36px);opacity:0}
+}
+@keyframes vc-tray-catch {
+  41% {transform:translate(-5px,-8px)}
+  72% {transform:translate(-4px,-3px)}
+  to {transform:translate(-4px,-5px)}
+}
+
+/* The pull-tab and pages travel together. Friction delays the cloth cover. */
+.cl-reveal[data-vc-family="egoists-volume"] .vc-case-ribbon {
+  --vc-motion:vc-ribbon-tug;--vc-delay:.067s;--vc-duration:.522s;transform-origin:48px 85px;
+}
+.cl-reveal[data-vc-family="egoists-volume"] .vc-case-sleeve {
+  --vc-motion:vc-cloth-slip;--vc-delay:.177s;--vc-duration:.379s;
+}
+.cl-reveal[data-vc-family="egoists-volume"] .vc-case-insert {
+  --vc-motion:vc-page-edges;--vc-delay:.158s;--vc-duration:.434s;transform-origin:113px 96px;
+}
+@keyframes vc-ribbon-tug {
+  14% {transform:rotate(16deg)}
+  40% {transform:translate(-14px,4px) rotate(33deg)}
+  65% {transform:translate(-16px,3px) rotate(-10deg);opacity:1}
+  to {transform:translate(-8px,-3px) rotate(8deg);opacity:0}
+}
+@keyframes vc-cloth-slip {
+  28% {transform:translate(16px,-4px)}
+  69% {transform:translate(94px,-22px);opacity:1}
+  to {transform:translate(179px,-41px);opacity:0}
+}
+@keyframes vc-page-edges {
+  28% {transform:translate(-14px,4px)}
+  58% {transform:translate(-16px,3px)}
+  75% {transform:translate(-12px,0) scaleY(.88);opacity:1}
+  to {transform:translate(-4px,-5px) scaleY(.55);opacity:0}
+}

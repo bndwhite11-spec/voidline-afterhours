@@ -513,19 +513,24 @@
       const active=()=>visible(s)&&playback===run&&!run.abort.signal.aborted;
       try{
         capsuleArt(packing,s.opening.familyId);
-        window.VoidlineCapsuleStage?.prepareReveal?.(wrap,s.opening.familyId);
+        const tierIndex=window.VoidlineCapsuleStage?.prepareReveal?.(wrap,s.opening.familyId,m);
         run.slow=setTimeout(()=>{if(active()){run.delayed=true;finish(s,'Animation loading… Your gift is saved.',true);}},950);
         const loaded=await Promise.race([Promise.resolve(art?.prepare?.(stage,m.id,{detail:true,signal:run.abort.signal})),new Promise(done=>{timer=setTimeout(()=>done(null),7500);})]);
         if(!active())return;clearTimeout(run.slow);clearTimeout(timer);timer=null;
         if(!loaded?.svg){finish(s,'The motion could not load. The saved result is available.');return;}
         if(run.delayed){finish(s,'Animation ready. Select Replay reveal to play it.');return;}
-        packing.firstElementChild?.classList.add('is-open');wrap.dataset.clState='revealing';status(s,'Opening…');window.VoidlineCapsuleStage?.intro?.(s.opening.familyId);
+        packing.firstElementChild?.classList.add('is-open');wrap.dataset.clState='revealing';status(s,'Opening…');
+        window.VoidlineCapsuleStage?.intro?.(s.opening.familyId,m.id,tierIndex);
         timer=setTimeout(async()=>{
           if(!active())return;
           try{
             const player=await art.preview(stage,m.id,{detail:true,signal:run.abort.signal});if(!active()){player?.stop?.();return;}
             run.player=player;
             if(!player?.played){finish(s,'Showing the resting artwork.');return;}
+            if(tierIndex>=0){
+              status(s,m.tier);
+              wrap.querySelector('[data-cl-status]').classList.add('vc-tier-revealed');
+            }
             await player.finished;
             if(active()){
               finish(s);

@@ -1,4 +1,5 @@
 .DS_Store
+/VOIDLINE-Capsules.html
 node_modules/
 .env*
 !.env.example

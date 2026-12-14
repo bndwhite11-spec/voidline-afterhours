@@ -26,7 +26,20 @@ See [the frozen tables](../src/collectibles/choice-v4-tables.json) and [new artw
 
 ### Opening a capsule
 
-[Watch Buffer Cat reveal Midnight Velvet](capsule-reveal.mp4). The clip includes the optional sound effects. In the app, enable **Gift sounds on this device** to hear them.
+[Compare all six rarity animations](capsule-rarities.mp4). The comparison is silent. In the app, enable **Gift sounds on this device** to hear the case mechanism and the musical cue.
+
+Each family uses the same closed case for all its outcomes. The saved design determines the small objects that fly out of the case. Its recorded rarity selects the music and the finish behind the gift. The label appears as the gift starts its own performance. Opening and replaying use the same receipt.
+
+| Rarity | Reveal |
+| --- | --- |
+| Common | A silver ripple expands under the gift. |
+| Uncommon | Two green laurel branches unfurl. |
+| Rare | Blue crystals spread into a ring. |
+| Epic | Two violet squares turn in opposite directions around the gift. |
+| Legendary | Gold wings open around a rising sun. |
+| Mythic | A multicolored corona expands behind two crossing orbits. |
+
+To preview the 62 designs offline, run `npm run build` and then `npm run preview:capsules`. Open `VOIDLINE-Capsules.html` in a browser. The gallery embeds the public artwork and player. It has no access to accounts or award operations. Choosing a rarity here only selects a preview. In VOIDLINE, the available outcomes and probabilities remain those of the issued capsule.
 
 The server saves the award before the case opens. The package releases its fasteners, the collectible rises or slides out, and its own animation begins after 820 milliseconds. Each of the 16 families has its own packaging. The still result appears immediately with reduced motion.
 

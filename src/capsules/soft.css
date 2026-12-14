@@ -1,0 +1,134 @@
+/* Headphones unseat from both sides of the case. Opposite pads and ears
+   are drawn in mirrored coordinates, so both rotate about the same hinge. */
+.cl-reveal[data-vc-family="buffer-cat"] .vc-case-cat-headband {
+  --vc-motion:vc-cat-spring;--vc-delay:.082s;--vc-duration:.282s;transform-origin:105px 31px
+}
+.cl-reveal[data-vc-family="buffer-cat"] :is(.vc-case-cat-ear-a,.vc-case-cat-ear-b) {
+  --vc-motion:vc-cat-twitch;--vc-delay:.04s;--vc-duration:.293s;transform-origin:57px 38px
+}
+.cl-reveal[data-vc-family="buffer-cat"] .vc-case-cat-ear-b {--vc-delay:.072s}
+.cl-reveal[data-vc-family="buffer-cat"] :is(.vc-case-cat-pad-a,.vc-case-cat-pad-b) {
+  --vc-motion:vc-cat-pad;--vc-delay:.072s;--vc-duration:.292s;transform-origin:23px 71px
+}
+@keyframes vc-cat-twitch {
+  18% {transform:rotate(-18deg)}
+  48% {transform:rotate(12deg)}
+  64% {transform:rotate(-6deg)}
+  100% {transform:translateY(-11px) scale(.58) rotate(-15deg);opacity:0}
+}
+@keyframes vc-cat-pad {
+  16% {transform:translateX(2px) rotate(-3deg)}
+  49% {transform:translate(-3px,-3px) rotate(12deg)}
+  66% {opacity:1}
+  100% {transform:translate(-3px,-27px) rotate(8deg);opacity:0}
+}
+@keyframes vc-cat-spring {
+  16% {transform:translateY(3px) scaleX(.98)}
+  47% {transform:translateY(-4px) scaleX(1.035)}
+  66% {opacity:1}
+  100% {transform:translateY(-27px) scaleX(1.095);opacity:0}
+}
+
+/* The crate's shipping belts rewind in succession. Then the two panels
+   run apart along the upper rails, away from the centre seam. */
+.cl-reveal[data-vc-family="load-bearing-hamster"] .vc-case-cargo-handle {
+  --vc-motion:vc-crate-carry;--vc-delay:.03s;--vc-duration:.25s;transform-origin:99px 55px
+}
+.cl-reveal[data-vc-family="load-bearing-hamster"] :is(.vc-case-belt-west,.vc-case-belt-east) {
+  --vc-motion:vc-crate-rewind;--vc-delay:.084s;--vc-duration:.211s;transform-origin:54px 58px
+}
+.cl-reveal[data-vc-family="load-bearing-hamster"] .vc-case-belt-east {
+  --vc-delay:.126s;transform-origin:115px 48px
+}
+.cl-reveal[data-vc-family="load-bearing-hamster"] :is(.vc-case-crate-west,.vc-case-crate-east) {
+  --vc-motion:vc-crate-rails;--vc-delay:.253s;--vc-duration:.285s;
+  --vc-rail-x:-1;transform-origin:28px 62px
+}
+.cl-reveal[data-vc-family="load-bearing-hamster"] .vc-case-crate-east {
+  --vc-rail-x:1;--vc-delay:.281s;transform-origin:182px 66px
+}
+@keyframes vc-crate-carry {
+  31% {transform:translateY(-6px)}
+  61% {transform:translateY(1px)}
+  100% {transform:scaleY(.15);opacity:0}
+}
+@keyframes vc-crate-rewind {
+  20% {transform:rotate(-5deg) scaleY(1.035)}
+  61% {transform:rotate(-18deg) scale(.92,.63)}
+  82% {opacity:1}
+  100% {transform:rotate(-49deg) scale(.25,.1);opacity:0}
+}
+@keyframes vc-crate-rails {
+  15% {transform:translateY(-3px)}
+  56% {transform:translate(calc(24px * var(--vc-rail-x)),calc(-4px * var(--vc-rail-x))) scaleX(.83)}
+  100% {transform:translate(calc(64px * var(--vc-rail-x)),calc(-10px * var(--vc-rail-x))) scaleX(.6);opacity:0}
+}
+
+/* Brass wings beat once to pull the enamel lid up. */
+.cl-reveal[data-vc-family="plot-armour-duck"] .vc-case-latch {
+  --vc-motion:vc-duck-clasp;--vc-duration:.18s;transform-origin:122px 112px
+}
+@keyframes vc-duck-clasp {
+  33% {transform:skewY(-9deg) scaleY(.08) skewY(9deg)}
+  76% {transform:skewY(-9deg) scaleY(-.47) skewY(9deg)}
+  100% {transform:skewY(-9deg) scaleY(-.37) skewY(9deg)}
+}
+.cl-reveal[data-vc-family="plot-armour-duck"] .vc-case-wing-lid {
+  --vc-motion:vc-duck-soar;--vc-delay:.146s;--vc-duration:.37s;transform-origin:105px 68px
+}
+.cl-reveal[data-vc-family="plot-armour-duck"] :is(.vc-case-wing-west,.vc-case-wing-east) {
+  --vc-motion:vc-duck-flap;--vc-delay:.09s;--vc-duration:.351s;transform-origin:53px 74px
+}
+@keyframes vc-duck-flap {
+  21% {transform:rotate(28deg)}
+  64% {transform:rotate(-56deg) scaleX(.82)}
+  100% {transform:rotate(8deg)}
+}
+@keyframes vc-duck-soar {
+  16% {transform:translateY(2px) scaleY(.95)}
+  41% {transform:translateY(-7px) rotate(-2deg)}
+  68% {transform:translateY(-29px) rotate(3deg) scale(.9);opacity:1}
+  100% {transform:translateY(-73px) rotate(-3deg) scale(.7);opacity:0}
+}
+
+/* The clock rattles out of time with the bells. The snooze switch slides
+   shut before the cushion folds down behind the gift. */
+.cl-reveal[data-vc-family="five-more-minutes"] .vc-case-snooze-top {
+  --vc-motion:vc-snooze-fold;--vc-delay:.247s;--vc-duration:.297s;transform-origin:105px 55px
+}
+.cl-reveal[data-vc-family="five-more-minutes"] .vc-case-snooze-clock {
+  --vc-motion:vc-snooze-ring;--vc-delay:.01s;--vc-duration:.246s;transform-origin:105px 66px
+}
+.cl-reveal[data-vc-family="five-more-minutes"] .vc-case-snooze-hand {
+  --vc-motion:vc-snooze-tick;--vc-delay:.041s;--vc-duration:.249s;transform-origin:105px 44px
+}
+.cl-reveal[data-vc-family="five-more-minutes"] :is(.vc-case-bell-west,.vc-case-bell-east) {
+  --vc-motion:vc-snooze-bell;--vc-delay:.013s;--vc-duration:.2s;transform-origin:95px 32px
+}
+.cl-reveal[data-vc-family="five-more-minutes"] .vc-case-bell-east {--vc-delay:.047s}
+.cl-reveal[data-vc-family="five-more-minutes"] .vc-case-latch {
+  --vc-motion:vc-snooze-dismiss;--vc-delay:.14s;--vc-duration:.154s
+}
+@keyframes vc-snooze-ring {
+  16%,64% {transform:rotate(6deg)}
+  39%,81% {transform:rotate(-6deg)}
+  100% {transform:rotate(0)}
+}
+@keyframes vc-snooze-tick {
+  68% {transform:rotate(155deg)}
+  100% {transform:rotate(150deg)}
+}
+@keyframes vc-snooze-bell {
+  20%,63% {transform:rotate(22deg)}
+  38%,81% {transform:rotate(-16deg)}
+}
+@keyframes vc-snooze-dismiss {
+  17% {transform:translate(0,1px)}
+  79% {transform:translate(31px,-5px)}
+  100% {transform:translate(29px,-4.8px)}
+}
+@keyframes vc-snooze-fold {
+  21% {transform:translateY(2px) scaleY(.83)}
+  67% {transform:translateY(-13px) scale(.96,.71);opacity:1}
+  100% {transform:translateY(-37px) scale(.84,.2);opacity:0}
+}

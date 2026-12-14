@@ -73,9 +73,9 @@ cases.push(['a different family submitted from another tab is reconciled without
 }]);
 // Exercise the actual packaging and verified local detail renderer. Control the
 // handoff timer and animation promises independently so Skip can race either.
-function revealFixture(family,reduced=false){
+function revealFixture(family,reduced=false,selected=family.models[0]){
  const f=fixture({reduced}),{w,host}=f;
- const model={...family.models[0],type:'gift',familyName:family.name};
+ const model={...selected,type:'gift',familyName:family.name};
  const request=host.app.request;
  host.app.request=async(path,body)=>{
   const data=await request(path,body);
@@ -110,16 +110,29 @@ function revealFixture(family,reduced=false){
  return {...f,model,tracks,timers,loads,handoff};
 }
 cases.push(['all capsule families open over the selected gift and play its verified detail once',async()=>{
- const entries=new Set();
+ const entries=new Set(),tiers=new Set();
  for(const family of families){
-  const f=revealFixture(family);
+  // Exercise the highest untested tier available in each edition table.
+  const selected=family.models.findLast(m=>!tiers.has(m.tier));
+  const f=revealFixture(family,false,selected);
   try{
+   // An old receipt wins over a changed live catalogue entry.
+   const savedTier=f.model.tier;
+   f.host.model=()=>({...f.model,tier:savedTier==='Rare'?'Common':'Rare'});
    await f.panel();await f.click('[data-cl="open"]');
    await wait(()=>f.has('.cl-reveal[data-cl-state="revealing"]'));
    assert.equal(f.opens()[0].body.familyId,family.id);
    const stage=f.has('.cl-reveal[data-vc-entry]');
    assert(stage,family.id);
    entries.add(stage.dataset.vcEntry);
+   assert.equal(stage.dataset.vcFamily,family.id);
+   assert.equal(stage.dataset.vcRarity,savedTier.toLowerCase());
+   assert.equal(stage.querySelector('[data-cl-status]').textContent,'Opening…');
+   assert(!stage.querySelector('.vc-tier-revealed'));
+   // The prepared, hidden artwork includes a named fallback for failed assets.
+   const visible=stage.cloneNode(true);
+   for(const hidden of visible.querySelectorAll('[hidden],[aria-hidden="true"]'))hidden.remove();
+   assert(!visible.textContent.includes(f.model.name),family.id);
    const front=stage.querySelector('.vc-case-front-plane[aria-hidden="true"] use');
    const drawing=stage.querySelector('.vc-capsule-stage.is-open svg > g[id]');
    assert.equal(front?.getAttribute('href'),'#'+drawing.id,family.id);
@@ -131,6 +144,8 @@ cases.push(['all capsule families open over the selected gift and play its verif
    f.timers.delete(resume);
    const playing=resume();
    await wait(()=>f.tracks.length);
+   assert.equal(stage.querySelector('[data-cl-status].vc-tier-revealed')?.textContent,savedTier);
+   tiers.add(savedTier);
    for(const track of f.tracks){
     assert.equal(track.node.closest('.va-scene').dataset.artObject,f.model.id);
     track.done();
@@ -144,6 +159,7 @@ cases.push(['all capsule families open over the selected gift and play its verif
   }finally{f.end();}
  }
  assert.deepEqual(entries,new Set(['soft','switch','hinge','weight','sleeve','glass','lift']));
+ assert.deepEqual(tiers,new Set(['Common','Uncommon','Rare','Epic','Legendary','Mythic']));
 }]);
 cases.push(['Skip cancels a prepared entrance and Replay reuses the same copy despite a late handoff',async()=>{
  const f=revealFixture(families.find(a=>a.id==='buffer-cat'));

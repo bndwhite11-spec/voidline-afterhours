@@ -1,0 +1,124 @@
+/* The glazed roof opens about two opposing hinges. Only then do the leaves uncurl. */
+.cl-reveal[data-vc-family="touch-grass-terrarium"] .vc-case-garden-west {
+  transform-origin:35px 74px; --vc-motion:vc-garden-west; --vc-delay:.175s; --vc-duration:.33s;
+}
+.cl-reveal[data-vc-family="touch-grass-terrarium"] .vc-case-garden-east {
+  transform-origin:177px 76px; --vc-motion:vc-garden-east; --vc-delay:.218s; --vc-duration:.31s;
+}
+.cl-reveal[data-vc-family="touch-grass-terrarium"] .vc-case-garden-sprouts {
+  transform-origin:101px 80px; --vc-motion:vc-garden-unfurl; --vc-delay:.19s; --vc-duration:.43s;
+}
+@keyframes vc-garden-west {
+  16% {transform:rotate(-6deg)}
+  72% {transform:scale(.53,.84) rotate(-79deg);opacity:.86}
+  to {transform:scale(.44,.81) rotate(-96deg);opacity:0}
+}
+@keyframes vc-garden-east {
+  16% {transform:rotate(6deg)}
+  72% {transform:scale(.51,.84) rotate(80deg);opacity:.86}
+  to {transform:scale(.41,.81) rotate(96deg);opacity:0}
+}
+@keyframes vc-garden-unfurl {
+  14% {transform:scale(.68,.84)}
+  53% {transform:scale(1.18,1.28)}
+  to {transform:scale(1,.92)}
+}
+
+/* A glass rain bell breaks its seal. The heavy drops slip off as it rises. */
+.cl-reveal[data-vc-family="shared-umbrella"] .vc-case-rain-bell {
+  transform-origin:103px 14px; --vc-motion:vc-bell-release; --vc-delay:.185s; --vc-duration:.355s;
+}
+.cl-reveal[data-vc-family="shared-umbrella"] .vc-case-rain-hook {
+  transform-origin:104px 74px; --vc-motion:vc-canopy-fold; --vc-delay:.29s; --vc-duration:.21s;
+}
+.cl-reveal[data-vc-family="shared-umbrella"] :is(.vc-case-rain-left,.vc-case-rain-right,.vc-case-rain-top) {
+  --vc-motion:vc-bell-drop;--vc-duration:.27s;
+}
+.vc-case-rain-left {--vc-delay:.19s;--vc-drop-x:-8px}
+.vc-case-rain-right {--vc-delay:.25s;--vc-drop-x:7px}
+.vc-case-rain-top {--vc-delay:.22s;--vc-drop-x:2px}
+@keyframes vc-bell-release {
+  15% {transform:translateY(1px) rotate(-2deg)}
+  55% {transform:translateY(-22px) rotate(3deg);opacity:1}
+  to {transform:translate(6px,-83px) rotate(7deg);opacity:0}
+}
+@keyframes vc-canopy-fold {
+  35% {transform:translateY(-3px) scale(.9,1.15)}
+  74% {transform:translateY(6px) scale(.26,.86);opacity:1}
+  to {transform:translateY(10px) scale(.1,.05);opacity:0}
+}
+@keyframes vc-bell-drop {
+  25% {transform:translateY(-4px)}
+  67% {transform:translateY(8px);opacity:.92}
+  to {transform:translate(var(--vc-drop-x),30px);opacity:0}
+}
+
+/* The mirrored panel has its own local coordinate system. Both curtains
+   gather toward their own outer post before the marquee rises. */
+.vc-case-stage-lights,.vc-case-dock-screen,.vc-case-dock-pulse {opacity:0}
+.cl-reveal[data-vc-family="pocket-applause"] .vc-case-stage-lights {
+  --vc-motion:vc-marquee-on; --vc-delay:.04s; --vc-duration:.26s;
+}
+.cl-reveal[data-vc-family="pocket-applause"] .vc-case-stage-left,
+.cl-reveal[data-vc-family="pocket-applause"] .vc-case-stage-right {
+  transform-origin:42px 44px; --vc-motion:vc-drape; --vc-delay:.16s; --vc-duration:.325s;
+}
+.cl-reveal[data-vc-family="pocket-applause"] .vc-case-stage-right {--vc-delay:.185s}
+.cl-reveal[data-vc-family="pocket-applause"] .vc-case-stage-arch {
+  --vc-motion:vc-marquee-up; --vc-delay:.39s; --vc-duration:.23s;
+}
+.cl-reveal[data-vc-family="pocket-applause"] .vc-case-stage-beams {
+  transform-origin:103px 32px; --vc-motion:vc-curtain-beams; --vc-delay:.155s; --vc-duration:.38s;
+}
+@keyframes vc-drape {
+  12% {transform:scaleX(1.035)}
+  78% {transform:translateX(-2px) scaleX(.14)}
+  to {transform:scaleX(.22)}
+}
+@keyframes vc-marquee-on {
+  25% {opacity:1}
+  45% {opacity:.55}
+  to {opacity:1}
+}
+@keyframes vc-marquee-up {
+  22% {transform:translateY(2px)}
+  to {transform:translateY(-42px);opacity:0}
+}
+@keyframes vc-curtain-beams {
+  from {opacity:0;transform:scaleX(.7)}
+  58% {opacity:.92;transform:scaleX(1.2)}
+  to {opacity:.6;transform:scaleX(.82)}
+}
+
+/* The alert flashes across the receiver before the metal belt clip
+   swings out of the way. The dock slides off its guide rails. */
+.cl-reveal[data-vc-family="still-awake-pager"] .vc-case-insert {
+  --vc-motion:none;
+}
+.cl-reveal[data-vc-family="still-awake-pager"] .vc-case-dock-screen {
+  --vc-motion:vc-marquee-on; --vc-delay:.035s; --vc-duration:.19s;
+}
+.cl-reveal[data-vc-family="still-awake-pager"] .vc-case-dock-pulse {
+  transform-origin:133px 46px; --vc-motion:vc-signal-out; --vc-delay:.06s; --vc-duration:.22s;
+}
+.cl-reveal[data-vc-family="still-awake-pager"] .vc-case-dock-clip {
+  transform-origin:44px 55px; --vc-motion:vc-clip-eject; --vc-delay:.115s; --vc-duration:.3s;
+}
+.cl-reveal[data-vc-family="still-awake-pager"] .vc-case-sleeve {
+  --vc-motion:vc-dock-clears; --vc-delay:.238s; --vc-duration:.315s;
+}
+@keyframes vc-signal-out {
+  from {opacity:0;transform:scale(.18)}
+  58% {opacity:1;transform:scale(.91)}
+  to {opacity:0;transform:translateY(-7px) scale(1.18)}
+}
+@keyframes vc-clip-eject {
+  38% {transform:rotate(91deg)}
+  63% {transform:translate(-5px,-1px) rotate(79deg);opacity:1}
+  to {transform:translate(-43px,8px) rotate(116deg);opacity:0}
+}
+@keyframes vc-dock-clears {
+  15% {transform:translate(-4px,1px)}
+  68% {transform:translate(61px,-14px);opacity:1}
+  to {transform:translate(159px,-35px);opacity:0}
+}
