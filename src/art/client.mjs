@@ -1,3 +1,4 @@
+import {smoothFrames} from './interpolate.mjs';
 import {shortClip,objectClip} from './performance.mjs';
 import {modelBackdrop} from './backdrop.mjs';
 import {validateLayeredScene} from './layered-format.mjs';
@@ -258,7 +259,8 @@ export function installArt(catalog,version=3){
     const origin=(layer.origin||[128,128]).map(x=>Number(x)||0);let base='',restOpacity=Number(node.getAttribute('opacity')??1);
     if(!Number.isFinite(restOpacity))restOpacity=1;
     try{const m=node.transform?.baseVal?.consolidate?.()?.matrix;if(m)base=` matrix(${m.a},${m.b},${m.c},${m.d},${m.e},${m.f})`;}catch{}
-    const frames=layer.frames.map(frame=>({offset:frame.at,easing:'ease-in-out',transform:`translate(${origin[0]}px,${origin[1]}px) ${transform(frame)} translate(${-origin[0]}px,${-origin[1]}px)`+base,transformOrigin:'0px 0px',transformBox:'view-box',opacity:value(frame,'opacity',restOpacity)}));
+    const keys=a.type==='gift'?smoothFrames(layer.frames,motion.duration,restOpacity):layer.frames;
+    const frames=keys.map(frame=>({offset:frame.at,easing:frame.easing||'ease-in-out',transform:`translate(${origin[0]}px,${origin[1]}px) ${transform(frame)} translate(${-origin[0]}px,${-origin[1]}px)`+base,transformOrigin:'0px 0px',transformBox:'view-box',opacity:value(frame,'opacity',restOpacity)}));
     try{
      const animation=node.animate(frames,{duration:motion.duration,easing:'linear',iterations:1,fill:'forwards'});
      if(Number.isFinite(options.start))animation.startTime=options.start;

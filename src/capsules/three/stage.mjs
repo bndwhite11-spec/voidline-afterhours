@@ -1,10 +1,11 @@
 // Local, bounded WebGL enhancement. A single renderer draws one open case
 // or a one-frame poster. All results remain usable without a GPU.
 import * as T from 'three';
+import {entrance} from './entrance.mjs';
 import {buildCase} from './model.mjs';
 import {finishes} from './kit.mjs';
 
-const secondsPerBeat=1.55;
+const secondsPerBeat=1;
 let gpu,environment,retire,failed=false,active;
 
 // A small HDR studio, generated once per session. Wide key softbox, a pair
@@ -87,13 +88,14 @@ function mount(wrap,family,modelId,tierIndex,signal){
   if(!art||!finishes.has(family)||signal?.aborted||document.hidden||
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return null;
   active?.stop();
-  let item,frame,gl,stopped=false;
+  let item,frame,gl,layers,stopped=false;
   const cancel=()=>stop(false);
   function stop(fallback=false){
     if(stopped)return;
     stopped=true;
     cancelAnimationFrame(frame);
     signal?.removeEventListener('abort',cancel);
+    layers?.clear(fallback);layers=null;
     item?.dispose();item=null;
     gl?.domElement.remove();
     if(fallback)delete wrap.dataset.vcThree;
@@ -101,8 +103,9 @@ function mount(wrap,family,modelId,tierIndex,signal){
   }
   function seek(t){
     if(stopped)return;
-    item.pose(t);
+    const frame=item.pose(t);
     gl.render(item.scene,item.camera);
+    layers.draw(t,frame);
   }
   function open(){
     const start=performance.now();
@@ -120,11 +123,15 @@ function mount(wrap,family,modelId,tierIndex,signal){
     if(!gl)return null;
     item=buildCase(family,modelId,tierIndex);
     item.scene.environment=environment;
+    // Include the invisible burst and seam materials during setup. Their
+    // first appearance must not trigger shader compilation mid-release.
+    gl.compile(item.scene,item.camera);
+    layers=entrance(art,item);
     seek(0);
     art.append(gl.domElement);
     wrap.dataset.vcThree='';
     signal?.addEventListener('abort',cancel,{once:true});
-    return active={stop,open,seek,handoff:Math.round(1340*secondsPerBeat),secondsPerBeat};
+    return active={stop,open,seek,handoff:780,secondsPerBeat};
   }catch{stop(true);return null;}
 }
 window.VoidCapsule3D=Object.freeze({mount,still});

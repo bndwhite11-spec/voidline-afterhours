@@ -18,14 +18,26 @@ export function makeAudio(state){
     // briefly so the mechanical sounds of the gift stay distinct.
     bloom:[523.25,.26,.011,false,.024,1],glint:[523.25,.184,.008,false,.013,1],
     bell:[523.25,.155,.009,false,.004,1],reed:[523.25,.17,.011,false,.023,.987],
-    boot:[523.25,.092,.008,false,.005,1],plop:[523.25,.121,.012,false,.006,1.16]
+    boot:[523.25,.092,.008,false,.005,1],plop:[523.25,.121,.012,false,.006,1.16],
+    // Ratchet teeth, the spring, and the two contact surfaces of the lock.
+    tooth:[1350,.026,.009,false,.001,.53],coil:[102,.235,.009,false,.14,2.88],
+    click:[3300,.047,.031,true,.001,.37],knock:[183,.167,.035,false,.002,.39],
+    lift:[334,.178,.009,false,.013,2.09],breath:[390,.493,.047,true,.192,5.3],
+    body:[261.625,.565,.012,false,.028,1],spark:[523.25,.461,.009,false,.008,1]
   };
-  function score(events,elapsed=0){
+  // One physical opening and its performance share a voice list. A seek,
+  // tap, new opening or external mute always ends that handoff. Weak keys
+  // let the player discard every voice when it closes the context.
+  const scores=new WeakMap();
+  function score(events,elapsed=0,{handoff,play,until=0}={}){
     const ctx=state.context;
     if(!ctx||state.account!==state.owner()||!state.opted()||state.reduced())return ()=>{};
-    state.silence();
+    const previous=scores.get(state.voices);
+    if(!play||play!==previous?.handoff||ctx.currentTime>previous.until)state.silence();
     const group=state.voices,start=ctx.currentTime-elapsed;
-    for(const [delay,kind,steps=0] of events){
+    const ticket={handoff,until:start+until};
+    scores.set(group,ticket);
+    for(const [delay,kind,steps=0,level=1] of events){
       if(delay<elapsed)continue;
       const [base,length,volume,noise,attack=.005,ratio]=instruments[kind];
       const hz=base*2**(steps/12);
@@ -52,12 +64,17 @@ export function makeAudio(state){
           src.frequency.exponentialRampToValueAtTime(hz*(ratio??.52),t+length);
           src.connect(gain);
         }
-        gain.gain.setValueAtTime(.00001,t);gain.gain.linearRampToValueAtTime(volume,t+attack);
+        const peak=volume*level;
+        gain.gain.setValueAtTime(.00001,t);gain.gain.linearRampToValueAtTime(peak,t+attack);
+        // Leave room for the transient before the body of the note decays.
+        if(kind==='body'||kind==='spark'||kind==='breath'){
+          gain.gain.exponentialRampToValueAtTime(peak*.28,t+length*.57);
+        }
         gain.gain.exponentialRampToValueAtTime(.00001,t+length);
         gain.connect(ctx.destination);src.start(t);src.stop(t+length);group.push(src);
       }catch{/* Sound is optional on devices without full Web Audio support. */}
     }
-    return ()=>{if(group===state.voices)state.silence();};
+    return ()=>{if(group===state.voices&&scores.get(group)===ticket)state.silence();};
   }
   const cues={
     'chudjak-plush':[[.32,'fabric'],[.68,'fabric']],
@@ -85,7 +102,8 @@ export function makeAudio(state){
       const frames=motion.layers.find(l=>l.name==='keycap')?.frames;
       if(frames)beats=frames.filter((f,i)=>f.y>1&&(frames[i-1]?.y||0)<f.y&&(frames[i+1]?.y||0)<=f.y).map(f=>[f.at,'key']);
     }
-    return score(beats.map(([fraction,kind])=>[fraction*motion.duration/1000,kind]),elapsed);
+    return score(beats.map(([fraction,kind])=>[fraction*motion.duration/1000,kind]),elapsed,
+      {play:!tap&&!elapsed&&family});
   }
   const wrapping={
     birthday:[[.12,'chime']],thanks:[[.1,'paper']],goodnight:[[.15,'fabric']],
@@ -155,6 +173,38 @@ export function makeAudio(state){
   // constant across rarities so a higher tier never produces a louder cue.
   const transpose=[0,2,4,5,7,9];
   const tonal=new Set(['bloom','glint','bell','reed','boot','plop']);
+  // The heavy snap leads the rise. Keep the same material and pitch for
+  // every possible award within a family until its lid clears the seam.
+  const mechanism=[
+    [.135,'tooth',-6,.64],[.211,'tooth',-4,.76],[.271,'tooth',-2,.84],
+    [.314,'tooth',0,.93],[.347,'tooth',2],[.37,'tooth',4,.79],
+    [.166,'coil'],[.355,'click',-6,.61],[.431,'breath'],
+    [.495,'knock'],[.5,'click'],[.532,'lift']
+  ];
+  // [attack, interval in semitones from the last family note]. Tail length
+  // follows the motion of the ripples, leaves, shards, helix, wings or comets.
+  const tails=[
+    [[.91,0]],
+    [[.843,-5],[.939,0]],
+    [[.837,0],[.908,7],[1.037,0]],
+    [[.837,-5],[.909,0],[.981,4],[1.055,7]],
+    [[.861,-12],[.878,-5],[1,0],[1.021,7]],
+    [[.838,-12],[.887,-5],[.932,0],[.972,7],[1.016,4],[1.074,12]]
+  ];
+  function physicalIntro(handoff,phrase,tier,beat){
+    const last=phrase.at(-1)[2];
+    const cadence=tails[tier]||[[.869,-5],[.972,0]];
+    const events=phrase.map(([at,kind,step])=>at<.49
+      ?[at,kind,step,.88]
+      :[.633+(at-.49)*1.03,kind,step]);
+    events.push(...mechanism,[.682,'body',last-12],[.716,'body',last-5,.58]);
+    // Similar loudness for a single pearl and a shower of six comets.
+    for(const [at,interval] of cadence){
+      events.push([at,'spark',last+interval,.92/Math.sqrt(cadence.length)]);
+    }
+    const scaled=events.map(([at,...cue])=>[at*beat,...cue]);
+    return score(scaled,0,{handoff,until:1.48*beat});
+  }
   function intro(family,modelId,tierIndex,physicalBeat){
     if(Object.hasOwn(wrapping,family))return score(wrapping[family]);
     if(!Object.hasOwn(openings,family))return score(fallback);
@@ -167,10 +217,10 @@ export function makeAudio(state){
       return tonal.has(voice)?[at,voice,steps+shift]:event;
     }) : notes;
     if(!physicalBeat)return score(phrase);
-    // Trigger the release tones once the mechanical pin has cleared.
-    return score(phrase.map(([at,voice,steps])=>[
-      physicalBeat*(at<.45?at*1.36:.665+(at-.45)*1.55),voice,steps
-    ]));
+    // The original cartridge and its five Standard siblings are filed in
+    // two gallery series but share one object-performance sound bank.
+    const cartridge=family==='classic-cartridges'||modelId==='gift-copium-cartridge';
+    return physicalIntro(cartridge?'copium-cartridge':family,phrase,tierIndex,physicalBeat);
   }
   return {intro,performance};
 }

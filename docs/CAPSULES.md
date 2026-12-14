@@ -26,7 +26,7 @@ See [the frozen tables](../src/collectibles/choice-v4-tables.json) and [new artw
 
 ### Opening a capsule
 
-Watch the [16 capsule families](capsule-families.mp4) and [six Standard series](capsule-standard.mp4) open side by side, or compare the [illustrated rarity finishes](capsule-rarities.mp4). The clips are silent. In the app, enable **Gift sounds on this device** to hear the mechanism and the musical cue.
+[Watch four openings with sound](capsule-motion.mp4). The earlier silent comparisons show the [16 capsule families](capsule-families.mp4) and [six Standard series](capsule-standard.mp4) open side by side. You can also compare the [illustrated rarity finishes](capsule-rarities.mp4). In the app, enable **Gift sounds on this device** to hear the mechanism and the musical cue.
 
 Open **Collection → Preview all openings** or visit [the gallery](https://voidline-afterhours.pipedcactus1.chatgpt.site/capsules.html). Search by gift name, family or rarity. Select a case to see its variants, switch between the sealed case and gift, or play through the catalog. Copy the URL to share a specific design. For example, `/capsules.html#gift-buffer-cat-midnight-velvet` opens Midnight Velvet.
 
@@ -43,7 +43,7 @@ Each capsule family has a single sealed appearance. Only after release does the 
 | Legendary | Gold wings open around a rising sun. |
 | Mythic | Six comets sweep around a multicolored eclipse. |
 
-The server saves the award before the case opens. On a WebGL 2 device, the latch turns, the family mechanism opens and the gift takes over after about two seconds. The illustrated fallback has a shorter 820 millisecond handoff. Reduced motion shows the resting artwork immediately. Switching away, skipping or closing the dialog releases the animation resources.
+The server saves the award before the case opens. On a WebGL 2 device, the catch rolls along the rim and the lid opens on its family mechanism. The gift begins moving after 780 milliseconds while the case is still beneath it. The illustrated fallback has a shorter 820 millisecond handoff. Reduced motion shows the resting artwork immediately. Switching away, skipping or closing the dialog releases the animation resources.
 
 For an offline copy, run `npm run build` and then `npm run preview:capsules`. Open `VOIDLINE-Capsules.html` in a browser. The file embeds the renderer and both artwork sizes. No external graphics service is required.
 

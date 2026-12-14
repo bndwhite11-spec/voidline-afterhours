@@ -1,0 +1,56 @@
+/* Illustrated openings only. Both SVG layers move as one rigid case.
+   The clasp gives a little under pressure, then releases before the gift lifts. */
+@media (prefers-reduced-motion:no-preference) {
+  .cl-reveal[data-vc-entry]:not([data-vc-three])[data-cl-state=revealing] {
+    --vc-fall:cubic-bezier(.4,0,.68,.5);
+    --vc-press:1.1%;
+  }
+  .cl-reveal[data-vc-entry=soft]:not([data-vc-three])[data-cl-state=revealing] {
+    --vc-press:2%;
+  }
+  .cl-reveal[data-vc-entry]:not([data-vc-three])[data-cl-state=revealing]
+  .cl-art :is(.cl-reveal-box[data-cl-packing],.vc-case-front-plane) {
+    transform-origin:50% 80%;
+    animation:vc-carton-release .82s both;
+  }
+  .cl-reveal[data-vc-entry]:not([data-vc-three])[data-cl-state=revealing] .vc-case-shadow {
+    animation:vc-shadow-clear .18s .39s both;
+  }
+
+  /* The crop belongs to the fixed stage. Only the inner gift moves through
+     it. This keeps the edge under the actual foreground rim as the artwork
+     turns or changes size. A slide-out drawer has no enclosing front wall. */
+  .cl-reveal[data-vc-entry]:not([data-vc-three])[data-cl-state=revealing] .cl-object {
+    opacity:1;
+    animation:vc-carton-rim .82s backwards;
+  }
+  .cl-reveal[data-vc-entry=sleeve]:not([data-vc-three])[data-cl-state=revealing] .cl-object {
+    animation:none;
+  }
+  .cl-reveal[data-vc-entry]:not([data-vc-three])[data-cl-state=revealing] .cl-object > .va-asset {
+    animation:var(--vc-entrance) .445s .375s cubic-bezier(.34,.31,.67,.79) backwards;
+  }
+}
+
+@keyframes vc-carton-release {
+  0% {transform:none;animation-timing-function:cubic-bezier(.43,0,.64,1)}
+  18% {transform:translateY(var(--vc-press)) rotate(-.85deg);animation-timing-function:cubic-bezier(.23,0,.33,1)}
+  39% {transform:translateY(-1.4%) rotate(.65deg);animation-timing-function:ease-in-out}
+  52% {transform:translateY(0);opacity:1;animation-timing-function:var(--vc-fall)}
+  86% {opacity:1}
+  100% {transform:translateY(79%);opacity:0;visibility:hidden}
+}
+
+/* (28,72) → (69,95) → (182,76) in the 208 × 166 drawing. The case
+   is 98% of the square's width, so 79% of its height is 61.8% here.
+   Match both the onset and the acceleration of the case as it leaves. */
+@keyframes vc-carton-rim {
+  0%,52% {
+    clip-path:polygon(0 0,100% 0,100% 48%,86.75% 48%,33.51% 57%,14.19% 46%,0 46%);
+    animation-timing-function:var(--vc-fall);
+  }
+  100% {
+    clip-path:polygon(0 0,100% 0,100% 109.8%,86.75% 109.8%,33.51% 118.8%,14.19% 107.8%,0 107.8%);
+  }
+}
+@keyframes vc-shadow-clear {to {opacity:0}}
